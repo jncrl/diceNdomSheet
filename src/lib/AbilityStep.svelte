@@ -19,8 +19,8 @@
   import Segmented from './ui/Segmented.svelte';
   import Select from './ui/Select.svelte';
 
-  // Sets the six base ability scores by standard array, point buy or rolling. Bonuses from species
-  // and background are not applied; add them on the sheet.
+  // Sets the six base ability scores by standard array, point buy or rolling. Bonuses from species,
+  // background and so on are added separately (BonusStep).
   let { onapply }: { onapply: (scores: AbilityScores) => void } = $props();
 
   const methods = [
@@ -73,6 +73,7 @@
   }
 </script>
 
+<p class="muted">These are base scores. Add species, background and other bonuses on the Ability score bonuses screen.</p>
 <Segmented label="Method" options={methods} bind:value={() => method, chooseMethod} />
 
 {#if method === 'pointbuy'}
@@ -123,7 +124,7 @@
 {/if}
 
 <div class="actions">
-  <Button variant="primary" disabled={!scores} onclick={apply}>Apply to sheet</Button>
+  <Button variant="primary" disabled={!scores} onclick={apply}>Apply base scores</Button>
   {#if applied}<span class="muted" role="status">Applied. Check the sheet.</span>{/if}
 </div>
 

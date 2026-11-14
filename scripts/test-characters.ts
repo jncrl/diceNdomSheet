@@ -29,6 +29,7 @@ const species = await import('../src/lib/characters/species');
 const options = await import('../src/lib/characters/options');
 const classes = await import('../src/lib/characters/classes');
 const abilities = await import('../src/lib/characters/abilities');
+const bonuses = await import('../src/lib/characters/bonuses');
 const { SKILLS } = await import('../src/lib/characters/skills');
 const { countCharacters } = await import('../src/lib/characters/repository');
 
@@ -419,6 +420,106 @@ await test('setAbilityScores saves valid scores and rejects out-of-range ones', 
   assert.equal((await service.getById(c.id))?.choices.abilityScores.cha, 8);
   await assert.rejects(service.setAbilityScores(c.id, { str: 0, dex: 14, con: 13, int: 12, wis: 10, cha: 8 }), service.CharacterError);
   assert.equal((await service.getById(c.id))?.choices.abilityScores.str, 15);
+});
+
+await test('book ability increases are read in every shape the data uses', () => {
+  const p = bonuses.parseAbilityOptions;
+  assert.deepEqual(p([{ dex: 2, wis: 2 }]), [{ fixed: { dex: 2, wis: 2 } }]);
+  // Half-Elf style: fixed Charisma, plus two other scores of your choice
+  assert.deepEqual(p([{ cha: 2, choose: { from: ['str', 'dex', 'con', 'int', 'wis'], count: 2 } }]), [{ fixed: { cha: 2 }, choose: { from: ['str', 'dex', 'con', 'int', 'wis'], amounts: [1, 1] } }]);
+  // Custom Lineage style: amount only, count defaults to one
+  assert.deepEqual(p([{ choose: { from: ['str', 'dex', 'con', 'int', 'wis', 'cha'], amount: 2 } }])[0].choose?.amounts, [2]);
+  // Tiefling variant style: fixed plus one score from two, worth 2
+  assert.deepEqual(p([{ int: 1, choose: { from: ['dex', 'cha'], count: 1, amount: 2 } }]), [{ fixed: { int: 1 }, choose: { from: ['dex', 'cha'], amounts: [2] } }]);
+  // 2024 background style: two weighted alternatives
+  const bg = p([{ choose: { weighted: { from: ['int', 'wis', 'cha'], weights: [2, 1] } } }, { choose: { weighted: { from: ['int', 'wis', 'cha'], weights: [1, 1, 1] } } }]);
+  assert.deepEqual(bg.map((o) => o.choose?.amounts), [[2, 1], [1, 1, 1]]);
+  // fields that are not increases are ignored, and nothing usable gives no options
+  assert.deepEqual(p([{ choose: { from: ['str'], amount: 1 }, hidden: true, max: 30 }]), [{ fixed: {}, choose: { from: ['str'], amounts: [1] } }]);
+  assert.deepEqual(p(undefined), []);
+  assert.deepEqual(p([{ dex: 0 }, 'x', { choose: { from: [], count: 1 } }]), []);
+  assert.deepEqual(p([{ dex: -2, wis: 1 }]), [{ fixed: { dex: -2, wis: 1 } }]);
+});
+
+await test('resolving a choice needs the right number of distinct allowed abilities', () => {
+  const half = bonuses.parseAbilityOptions([{ cha: 2, choose: { from: ['str', 'dex', 'con', 'int', 'wis'], count: 2 } }])[0];
+  assert.deepEqual(bonuses.resolveBonus(half, ['dex', 'wis']), { cha: 2, dex: 1, wis: 1 });
+  assert.equal(bonuses.resolveBonus(half, ['dex']), null);
+  assert.equal(bonuses.resolveBonus(half, ['dex', 'dex']), null);
+  assert.equal(bonuses.resolveBonus(half, ['dex', 'cha']), null); // charisma is not in the list
+  assert.equal(bonuses.resolveBonus(half, ['dex', '']), null);
+  const fixedOnly = bonuses.parseAbilityOptions([{ str: 2, dex: 1 }])[0];
+  assert.deepEqual(bonuses.resolveBonus(fixedOnly, []), { str: 2, dex: 1 });
+  const weighted = bonuses.parseAbilityOptions([{ choose: { weighted: { from: ['int', 'wis', 'cha'], weights: [2, 1] } } }])[0];
+  assert.deepEqual(bonuses.resolveBonus(weighted, ['wis', 'int']), { wis: 2, int: 1 });
+});
+
+await test('bonuses are described in words', () => {
+  assert.equal(bonuses.describeBonus({ dex: 2, wis: 1 }), 'Dexterity +2, Wisdom +1');
+  assert.equal(bonuses.describeBonus({}), 'None');
+  assert.equal(bonuses.describeBonus({ str: -2 }), 'Strength -2');
+  const opts = bonuses.parseAbilityOptions([{ cha: 2, choose: { from: ['str', 'dex', 'con', 'int', 'wis'], count: 2 } }, { choose: { weighted: { from: ['int', 'wis', 'cha'], weights: [2, 1] } } }]);
+  assert.equal(bonuses.describeOption(opts[0]), 'Charisma +2, +1, +1 to Strength/Dexterity/Constitution/Intelligence/Wisdom');
+  assert.equal(bonuses.describeOption(opts[1]), '+2, +1 to Intelligence/Wisdom/Charisma');
+});
+
+await test('totals add bonuses to base scores; modifiers round down', async () => {
+  const c = await service.createCharacter({ name: 'Rue', ruleset: '2014' });
+  await service.setAbilityScores(c.id, { str: 8, dex: 14, con: 12, int: 10, wis: 11, cha: 15 });
+  await service.setAbilityBonus(c.id, 'species', { dex: 2, wis: 1 });
+  await service.setAbilityBonus(c.id, 'background', { dex: 1, con: 2 });
+  const u = await service.setAbilityBonus(c.id, 'other', { str: 1, cha: -1 });
+  assert.deepEqual(model.abilityBonusTotals(u), { str: 1, dex: 3, con: 2, int: 0, wis: 1, cha: -1 });
+  assert.deepEqual(model.finalScores(u), { str: 9, dex: 17, con: 14, int: 10, wis: 12, cha: 14 });
+  assert.deepEqual(u.choices.abilityScores, { str: 8, dex: 14, con: 12, int: 10, wis: 11, cha: 15 }); // base untouched
+  assert.deepEqual([1, 8, 9, 10, 11, 12, 15, 20, 30].map(model.abilityModifier), [-5, -1, -1, 0, 0, 1, 2, 5, 10]);
+});
+
+await test('zero and empty bonuses are dropped; clearing a source removes it', async () => {
+  const c = await service.createCharacter({ name: 'Sol', ruleset: '2014' });
+  const a = await service.setAbilityBonus(c.id, 'species', { dex: 2, str: 0 });
+  assert.deepEqual(a.choices.abilityBonuses, { species: { dex: 2 } });
+  const b = await service.setAbilityBonus(c.id, 'species', { str: 0 });
+  assert.equal('abilityBonuses' in b.choices, false);
+  await service.setAbilityBonus(c.id, 'background', { int: 1 });
+  const cleared = await service.setAbilityBonus(c.id, 'background');
+  assert.equal('abilityBonuses' in cleared.choices, false);
+});
+
+await test('invalid bonuses are rejected', async () => {
+  const c = await service.createCharacter({ name: 'Tam', ruleset: '2014' });
+  await assert.rejects(service.setAbilityBonus(c.id, 'species', { dex: 99 }), service.CharacterError);
+  await assert.rejects(service.setAbilityBonus(c.id, 'species', { dex: 1.5 } as any), service.CharacterError);
+  await assert.rejects(service.setAbilityBonus(c.id, 'luck' as any, { dex: 1 }), service.CharacterError);
+  await assert.rejects(service.setAbilityBonus(c.id, 'species', { agility: 1 } as any), service.CharacterError);
+  assert.equal('abilityBonuses' in (await service.getById(c.id))!.choices, false);
+});
+
+await test('changing the book species, variant or background clears only the bonuses that came from it', async () => {
+  const c = await service.createCharacter({ name: 'Una', ruleset: '2014' });
+  await service.chooseSpecies(c.id, elf, highElf);
+  await service.chooseBackground(c.id, { name: 'Sage', ref: 'background|sage|phb' });
+  await service.setAbilityBonus(c.id, 'species', { dex: 2 });
+  await service.setAbilityBonus(c.id, 'subspecies', { int: 1 });
+  await service.setAbilityBonus(c.id, 'background', { int: 1 });
+  await service.setAbilityBonus(c.id, 'other', { str: 1 });
+  // choosing the same species and variant again keeps everything
+  let u = await service.chooseSpecies(c.id, elf, highElf);
+  assert.deepEqual(Object.keys(u.choices.abilityBonuses!).sort(), ['background', 'other', 'species', 'subspecies']);
+  // a different variant clears the variant bonus only
+  u = await service.chooseSpecies(c.id, elf, { name: 'Wood', ref: 'subrace|wood|phb|elf|phb' });
+  assert.deepEqual(Object.keys(u.choices.abilityBonuses!).sort(), ['background', 'other', 'species']);
+  // a different species clears the species bonus
+  u = await service.chooseSpecies(c.id, human);
+  assert.deepEqual(Object.keys(u.choices.abilityBonuses!).sort(), ['background', 'other']);
+  // a different background clears that one; the same background keeps it
+  u = await service.chooseBackground(c.id, { name: 'Sage', ref: 'background|sage|phb' });
+  assert.ok(u.choices.abilityBonuses!.background);
+  u = await service.chooseBackground(c.id, { name: 'Soldier', ref: 'background|soldier|phb' });
+  assert.deepEqual(Object.keys(u.choices.abilityBonuses!), ['other']);
+  // setting base scores and classes keeps bonuses
+  u = await service.setAbilityScores(c.id, { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 });
+  assert.deepEqual(u.choices.abilityBonuses, { other: { str: 1 } });
 });
 
 await test('syncing book data does not touch characters', async () => {

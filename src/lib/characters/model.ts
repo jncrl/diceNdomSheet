@@ -31,6 +31,14 @@ export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
 export type Ability = (typeof ABILITIES)[number];
 export type AbilityScores = Record<Ability, number>;
 
+/** Increases to some abilities, e.g. `{ dex: 2, wis: 1 }`. */
+export type ScoreBonus = Partial<Record<Ability, number>>;
+
+/** Where a bonus came from. `other` is for feats, ability score improvements, items and homebrew. */
+export const BONUS_SOURCES = ['species', 'subspecies', 'background', 'other'] as const;
+export type BonusSource = (typeof BONUS_SOURCES)[number];
+export type AbilityBonuses = Partial<Record<BonusSource, ScoreBonus>>;
+
 /** One entry per class so multiclassing needs no schema change later. */
 export interface ClassLevel {
   class: Choice;
@@ -66,7 +74,8 @@ export interface Character {
     subspecies?: Choice; // 2014 subrace; a `ref` here must belong to the species `ref`
     background?: Choice;
     classes: ClassLevel[];
-    abilityScores: AbilityScores;
+    abilityScores: AbilityScores; // base scores; bonuses are kept separately and added on top
+    abilityBonuses?: AbilityBonuses;
     skills: string[]; // proficient skills, 5etools keys such as `athletics`
     feats: Choice[];
     spells: Choice[];
@@ -104,6 +113,31 @@ export function newCharacter({ name, ruleset, id, now = new Date() }: NewCharact
   };
 }
 
+export const abilityModifier = (score: number) => Math.floor((score - 10) / 2);
+
+/** Sum of all bonuses per ability. */
+export function abilityBonusTotals(c: Character): AbilityScores {
+  const totals = { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 };
+  for (const bonus of Object.values(c.choices.abilityBonuses ?? {})) for (const a of ABILITIES) totals[a] += bonus?.[a] ?? 0;
+  return totals;
+}
+
+/** Base scores plus every bonus. */
+export function finalScores(c: Character): AbilityScores {
+  const bonus = abilityBonusTotals(c);
+  const scores = { ...c.choices.abilityScores };
+  for (const a of ABILITIES) scores[a] += bonus[a];
+  return scores;
+}
+
+/** Removes the bonuses from the given sources (used when the book pick they came from changes). */
+export function dropBonuses(bonuses: AbilityBonuses | undefined, sources: BonusSource[]): AbilityBonuses | undefined {
+  if (!bonuses) return undefined;
+  const rest = { ...bonuses };
+  for (const s of sources) delete rest[s];
+  return Object.keys(rest).length ? rest : undefined;
+}
+
 export const totalLevel = (c: Character) => c.choices.classes.reduce((sum, k) => sum + k.level, 0);
 
 export function characterSummary(c: Character): string {
@@ -133,6 +167,19 @@ const cleanChoice = (c: Choice | undefined): Choice | undefined => {
 };
 const cleanChoices = (list: Choice[]) => list.map(cleanChoice).filter((c): c is Choice => !!c);
 
+/** Drops zero increases and empty sources. Anything else is left for validation to reject. */
+function cleanBonuses(bonuses: AbilityBonuses | undefined): AbilityBonuses | undefined {
+  if (!bonuses) return undefined;
+  const out: Record<string, unknown> = {};
+  for (const [source, bonus] of Object.entries(bonuses)) {
+    if (typeof bonus === 'object' && bonus !== null) {
+      const kept = Object.entries(bonus).filter(([, n]) => n !== 0);
+      if (kept.length) out[source] = Object.fromEntries(kept);
+    } else out[source] = bonus;
+  }
+  return Object.keys(out).length ? (out as AbilityBonuses) : undefined;
+}
+
 /**
  * Tidies a character before it is saved: trims text, drops blank rows (a half-typed row on the
  * sheet is not an error) and removes a subrace book link that no longer matches the species.
@@ -159,6 +206,10 @@ export function normalizeCharacter(c: Character): Character {
   };
   for (const key of ['species', 'subspecies', 'background'] as const) if (!choices[key]) delete choices[key];
   for (const k of choices.classes) if (!k.subclass) delete k.subclass;
+
+  const bonuses = cleanBonuses(c.choices.abilityBonuses);
+  if (bonuses) choices.abilityBonuses = bonuses;
+  else delete choices.abilityBonuses;
 
   const equipment = c.equipment.flatMap((e) => {
     const name = e.name.trim();
@@ -248,6 +299,17 @@ export function validateCharacter(value: unknown): string[] {
     const scores = c.abilityScores;
     if (!isObject(scores)) bad('choices.abilityScores must be an object');
     else for (const a of ABILITIES) if (!isInt(scores[a], 1, 30)) bad(`choices.abilityScores.${a} must be an integer from 1 to 30`);
+    if (c.abilityBonuses !== undefined) {
+      if (!isObject(c.abilityBonuses)) bad('choices.abilityBonuses must be an object');
+      else
+        for (const [source, bonus] of Object.entries(c.abilityBonuses)) {
+          if (!(BONUS_SOURCES as readonly string[]).includes(source) || !isObject(bonus)) bad(`choices.abilityBonuses.${source} is not valid`);
+          else
+            for (const [a, n] of Object.entries(bonus)) {
+              if (!(ABILITIES as readonly string[]).includes(a) || !isInt(n, -10, 20)) bad(`choices.abilityBonuses.${source}.${a} must be a whole number from -10 to 20`);
+            }
+        }
+    }
     if (!isStringArray(c.skills)) bad('choices.skills must be an array of strings');
     for (const key of ['feats', 'spells'] as const) {
       if (!Array.isArray(c[key]) || !(c[key] as unknown[]).every(isChoice)) bad(`choices.${key} must be a list of named entries`);

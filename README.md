@@ -114,9 +114,16 @@ Nothing is calculated.
 - **Ability scores:** in the Ability scores card, "Set scores" opens a generator with three methods:
   the standard array (15, 14, 13, 12, 10, 8), point buy (27 points, scores 8 to 15, live cost and points
   left) and rolling 4d6 drop the lowest (shows each roll's dice, re-roll as often as you like). Standard
-  array and rolled scores are given to abilities from drop-downs, each number once. Apply to sheet writes
-  the six scores. These are base scores: bonuses from species or background are not added, so add
-  them on the sheet afterwards. You can still type any score by hand.
+  array and rolled scores are given to abilities from drop-downs, each number once. Apply base scores writes
+  the six scores. You can still type any score by hand.
+- **Ability score bonuses:** the sheet's score fields are base scores, and bonuses are stored separately
+  (`choices.abilityBonuses`, by source: species, variant, background, other). "Ability score bonuses" lists
+  the increases the books give your chosen species, variant and background and lets you apply them: fixed
+  increases apply as written, and where the book lets you choose (Half-Elf's two +1s, Variant Human, a
+  2024 background's +2/+1 or +1/+1/+1) you pick the abilities. "Other" is for feats, ability score
+  improvements, items and homebrew, typed by hand (negatives allowed). Under each score the sheet shows the
+  bonus, the total and the modifier. Picking a different book species, variant or background removes the
+  bonus that came from the old one. Bonuses from other things are never guessed.
 - **Compare:** entries with the same name in several books (a Bugbear from Volo's, Eberron and Monsters
   of the Multiverse; Acolyte in 2014 and 2024) show "N versions". Compare versions, or tick any 2 to 4
   entries with Compare, to see them side by side. Species compare creature type, size, speed, ability
@@ -146,7 +153,10 @@ read, and the same upgrade will apply to old backups. Blank rows are dropped whe
       Use this. The sheet shows the species. Editing the species text marks it custom in the picker.
 - [ ] Choose background from book: pick Acolyte, then Compare versions (2014 vs 2024).
 - [ ] Add a class row with no name, reload: it quietly disappears, no error.
-- [ ] Ability scores > Set scores: standard array (each number used once), point buy (cannot exceed 27
+- [ ] Ability score bonuses: with a 2014 Half-Elf, pick two abilities and apply, with a 2024 Acolyte switch
+      between the +2/+1 and +1/+1/+1 options and apply. The sheet shows bonus, total and modifier under
+      each score. Change the species and confirm its bonus is removed. Put a +1 in Other and confirm it stays.
+- [ ] Ability scores > Set base scores: standard array (each number used once), point buy (cannot exceed 27
       points or leave 8 to 15), and a roll. Apply to sheet, then check the six fields on the sheet.
 - [ ] On a 2024 Wizard, the subclass list shows a "2024 subclasses" section and a separate
       "2014 subclasses, older rules" section.

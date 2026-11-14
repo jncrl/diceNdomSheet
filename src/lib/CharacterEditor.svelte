@@ -2,9 +2,10 @@
   import { onMount } from 'svelte';
   import { navigate } from './app/navigation';
   import { applyClassChoice, applySubclassChoice } from './characters/classes';
-  import type { AbilityScores, Character, Choice } from './characters/model';
-  import { loadCharacter, setAbilityScores, setBackground, setClasses, setSpecies } from './characters/store.svelte';
+  import type { AbilityScores, BonusSource, Character, Choice, ScoreBonus } from './characters/model';
+  import { loadCharacter, setAbilityBonus, setAbilityScores, setBackground, setClasses, setSpecies } from './characters/store.svelte';
   import AbilityStep from './AbilityStep.svelte';
+  import BonusStep from './BonusStep.svelte';
   import CharacterSheet from './CharacterSheet.svelte';
   import ClassStep from './ClassStep.svelte';
   import EntryPicker from './EntryPicker.svelte';
@@ -56,6 +57,12 @@
     if (updated) character = updated;
   }
 
+  async function applyBonus(source: BonusSource, bonus?: ScoreBonus) {
+    if (!character) return;
+    const updated = await setAbilityBonus(character.id, source, bonus);
+    if (updated) character = updated;
+  }
+
   async function chooseSubclass(choice?: Choice) {
     if (!character || classRow === null) return;
     const updated = await setClasses(character.id, applySubclassChoice($state.snapshot(character.choices.classes), classRow, choice));
@@ -88,6 +95,9 @@
       selected={character.choices.background}
       onchoose={chooseBackground}
     />
+    <div class="done"><Button variant="primary" onclick={back}>Done</Button></div>
+  {:else if picker === 'bonuses'}
+    <BonusStep {character} onapply={applyBonus} />
     <div class="done"><Button variant="primary" onclick={back}>Done</Button></div>
   {:else if picker === 'abilities'}
     <AbilityStep onapply={applyScores} />

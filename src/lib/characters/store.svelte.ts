@@ -1,4 +1,4 @@
-import type { AbilityScores, Character, Choice, ClassLevel, NewCharacterInput } from './model';
+import type { AbilityScores, BonusSource, Character, Choice, ClassLevel, NewCharacterInput, ScoreBonus } from './model';
 import * as service from './service';
 
 // Reactive view of the saved characters for the UI. Operations go through the
@@ -92,6 +92,17 @@ export async function setAbilityScores(id: string, scores: AbilityScores): Promi
     return updated;
   } catch (e) {
     roster.error = `Could not save ability scores: ${message(e)}`;
+    return null;
+  }
+}
+
+export async function setAbilityBonus(id: string, source: BonusSource, bonus?: ScoreBonus): Promise<Character | null> {
+  try {
+    const updated = await service.setAbilityBonus(id, source, bonus);
+    await loadRoster();
+    return updated;
+  } catch (e) {
+    roster.error = `Could not save ability bonus: ${message(e)}`;
     return null;
   }
 }

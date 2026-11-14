@@ -1,6 +1,6 @@
 <script lang="ts">
   import { navigate } from './app/navigation';
-  import { ABILITIES, withName, type Character } from './characters/model';
+  import { ABILITIES, abilityBonusTotals, abilityModifier, withName, type Character } from './characters/model';
   import { SKILLS } from './characters/skills';
   import { saveSections } from './characters/store.svelte';
   import Button from './ui/Button.svelte';
@@ -38,6 +38,9 @@
     draft.choices.skills = on ? [...rest, key] : rest;
     void save();
   }
+
+  const bonusTotals = $derived(abilityBonusTotals(draft));
+  const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 
   const labels: Record<string, string> = { str: 'STR', dex: 'DEX', con: 'CON', int: 'INT', wis: 'WIS', cha: 'CHA' };
   const statusText = $derived({ idle: '', saving: 'Saving...', saved: 'All changes saved', error: 'Could not save' }[status]);
@@ -100,10 +103,20 @@
 </Card>
 
 <Card title="Ability scores">
-  <div class="add"><Button onclick={() => chooseFromBook('abilities')}>Set scores: standard array, point buy or roll</Button></div>
+  <p class="muted">The fields are base scores. Bonuses from species, background and so on are added below each one.</p>
+  <div class="add">
+    <Button onclick={() => chooseFromBook('abilities')}>Set base scores: standard array, point buy or roll</Button>
+    <Button onclick={() => chooseFromBook('bonuses')}>Ability score bonuses</Button>
+  </div>
   <div class="abilities">
     {#each ABILITIES as ability}
-      <NumberField label={labels[ability]} min={1} max={30} bind:value={draft.choices.abilityScores[ability]} onchange={save} />
+      {@const total = draft.choices.abilityScores[ability] + bonusTotals[ability]}
+      <div class="ability">
+        <NumberField label={labels[ability]} min={1} max={30} bind:value={draft.choices.abilityScores[ability]} onchange={save} />
+        <small class="total">
+          {#if bonusTotals[ability]}{signed(bonusTotals[ability])} bonus, {/if}total <strong>{total}</strong> ({signed(abilityModifier(total))})
+        </small>
+      </div>
     {/each}
   </div>
 </Card>
@@ -153,5 +166,7 @@
   .abilities { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-3); }
   .status { margin: 0; min-height: 1.2em; color: var(--color-text-muted); font-size: var(--font-size-sm); }
   .muted { margin: 0; color: var(--color-text-muted); }
-  .add { margin-bottom: var(--space-3); }
+  .add { margin-bottom: var(--space-3); display: flex; gap: var(--space-2); flex-wrap: wrap; }
+  .ability { display: grid; gap: var(--space-1); align-content: start; }
+  .total { color: var(--color-text-muted); font-size: var(--font-size-sm); }
 </style>
