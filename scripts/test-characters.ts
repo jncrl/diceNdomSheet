@@ -28,6 +28,7 @@ const service = await import('../src/lib/characters/service');
 const species = await import('../src/lib/characters/species');
 const options = await import('../src/lib/characters/options');
 const classes = await import('../src/lib/characters/classes');
+const abilities = await import('../src/lib/characters/abilities');
 const { SKILLS } = await import('../src/lib/characters/skills');
 const { countCharacters } = await import('../src/lib/characters/repository');
 
@@ -223,6 +224,15 @@ await test('class and subclass options: ruleset filter, parent class, own rulese
   ]);
 });
 
+await test('splitByRuleset divides subclass options into the character\'s ruleset and the other one', () => {
+  const split = classes.splitByRuleset(classes.subclassOptions(classMeta, 'class|wizard|xphb', '2024'), '2024');
+  assert.deepEqual(split.own.map((m) => m.id), ['subclass|evoker|xphb|evoker|wizard|xphb']);
+  assert.deepEqual(split.other.map((m) => m.id), ['subclass|school of evocation|phb|evocation|wizard|xphb']);
+  const old = classes.splitByRuleset(classes.subclassOptions(classMeta, 'class|wizard|phb', '2014'), '2014');
+  assert.equal(old.own.length, 2);
+  assert.equal(old.other.length, 0);
+});
+
 await test('applyClassChoice adds, replaces (dropping a mismatched subclass), keeps level, and clears', () => {
   const wiz = { name: 'Wizard', ref: 'class|wizard|phb' };
   const evo = { name: 'School of Evocation', ref: 'subclass|school of evocation|phb|evocation|wizard|phb' };
@@ -345,6 +355,70 @@ await test('validateCharacter rejects malformed and newer-version records', () =
     mutate(c);
     assert.ok(model.validateCharacter(c).length > 0, `expected "${label}" to be rejected`);
   }
+});
+
+// A fake dice source that hands out a fixed sequence of faces (1-6).
+const dice = (...faces: number[]) => {
+  let i = 0;
+  return () => (faces[i++ % faces.length] - 1) / 6 + 0.001;
+};
+
+await test('rolling 4d6 drops the lowest die', () => {
+  assert.deepEqual(abilities.rollAbility(dice(6, 5, 1, 4)), { dice: [6, 5, 4, 1], total: 15 });
+  assert.equal(abilities.rollAbility(dice(1, 1, 1, 1)).total, 3);
+  assert.equal(abilities.rollAbility(dice(6, 6, 6, 6)).total, 18);
+  const set = abilities.rollSet(dice(3, 4, 5, 6));
+  assert.equal(set.length, 6);
+  assert.ok(set.every((r) => r.total >= 3 && r.total <= 18));
+  const live = abilities.rollSet(Math.random);
+  assert.ok(live.every((r) => r.dice.length === 4 && r.total === r.dice[0] + r.dice[1] + r.dice[2]));
+});
+
+await test('point buy: costs, 27 point budget, 8 to 15 range', () => {
+  const s = abilities.pointBuyStart();
+  assert.equal(abilities.pointsLeft(s), 27);
+  assert.deepEqual([8, 9, 10, 11, 12, 13, 14, 15].map(abilities.pointCost), [0, 1, 2, 3, 4, 5, 7, 9]);
+  assert.equal(abilities.canLower(s, 'str'), false);
+  const classic = { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 }; // the standard array costs exactly 27
+  assert.equal(abilities.pointBuySpent(classic), 27);
+  assert.equal(abilities.canRaise(classic, 'cha'), false);
+  assert.equal(abilities.canRaise(classic, 'str'), false); // already 15
+  assert.equal(abilities.canLower(classic, 'str'), true);
+  const spent14 = { ...abilities.pointBuyStart(), str: 15, dex: 15, con: 15 }; // 27 points
+  assert.equal(abilities.pointsLeft(spent14), 0);
+  assert.equal(abilities.canRaise(spent14, 'int'), false);
+  const one = { ...abilities.pointBuyStart(), str: 14 }; // 7 spent
+  assert.equal(abilities.canRaise(one, 'str'), true); // 14 to 15 costs 2
+  const nearly = { ...abilities.pointBuyStart(), str: 15, dex: 15, con: 14 }; // 9 + 9 + 7 = 25 spent, 2 left
+  assert.equal(abilities.canRaise(nearly, 'con'), true); // 14 to 15 costs exactly 2
+  assert.equal(abilities.canRaise(nearly, 'int'), true); // 8 to 9 costs 1
+  assert.equal(abilities.canRaise({ ...nearly, con: 13, int: 10 }, 'con'), true);
+});
+
+await test('assigning a pool: each entry used once, scores only when all six are set', () => {
+  const pool = [15, 14, 13, 12, 10, 8];
+  const a = abilities.emptyAssignment();
+  assert.deepEqual(abilities.freeIndexes(pool, a, 'str'), [0, 1, 2, 3, 4, 5]);
+  a.str = 0;
+  assert.deepEqual(abilities.freeIndexes(pool, a, 'dex'), [1, 2, 3, 4, 5]);
+  assert.deepEqual(abilities.freeIndexes(pool, a, 'str'), [0, 1, 2, 3, 4, 5]); // its own pick stays available
+  assert.equal(abilities.assignmentToScores(pool, a), null);
+  Object.assign(a, { dex: 1, con: 2, int: 3, wis: 4, cha: 5 });
+  assert.deepEqual(abilities.assignmentToScores(pool, a), { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 });
+  a.cha = 0; // reusing an entry is not a complete, valid assignment
+  assert.equal(abilities.assignmentToScores(pool, a), null);
+  const dupes = [14, 14, 12, 12, 10, 9]; // rolled sets can repeat totals; entries are told apart by position
+  const b = { str: 0, dex: 1, con: 2, int: 3, wis: 4, cha: 5 };
+  assert.deepEqual(abilities.assignmentToScores(dupes, b), { str: 14, dex: 14, con: 12, int: 12, wis: 10, cha: 9 });
+});
+
+await test('setAbilityScores saves valid scores and rejects out-of-range ones', async () => {
+  const c = await service.createCharacter({ name: 'Quin', ruleset: '2024' });
+  const u = await service.setAbilityScores(c.id, { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 });
+  assert.equal(u.choices.abilityScores.dex, 14);
+  assert.equal((await service.getById(c.id))?.choices.abilityScores.cha, 8);
+  await assert.rejects(service.setAbilityScores(c.id, { str: 0, dex: 14, con: 13, int: 12, wis: 10, cha: 8 }), service.CharacterError);
+  assert.equal((await service.getById(c.id))?.choices.abilityScores.str, 15);
 });
 
 await test('syncing book data does not touch characters', async () => {

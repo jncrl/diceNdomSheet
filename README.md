@@ -107,9 +107,16 @@ Nothing is calculated.
 - **Pickers from the books:** "Choose species from book", "Choose background from book" and, in the Classes
   card, "Add class from book" (or "Choose class and subclass from book" on an existing row) open a search
   list filtered to the character's ruleset, core books first. Species with 2014 variants (subraces) get
-  a variant list, and a chosen class gets its subclass list. A 2024 class lists its own 2024 subclasses
-  first, then the 2014 ones written for it (marked 2014). Changing a row's class drops its subclass; the
+  a variant list, and a chosen class gets its subclass list, divided into "2024 subclasses" and "2014
+  subclasses" sections with counts. A 2024 class shows its own 2024 subclasses first, then the 2014 ones
+  written for it under their own heading (older rules). Changing a row's class drops its subclass; the
   level stays on the sheet. Show details displays the full book text.
+- **Ability scores:** in the Ability scores card, "Set scores" opens a generator with three methods:
+  the standard array (15, 14, 13, 12, 10, 8), point buy (27 points, scores 8 to 15, live cost and points
+  left) and rolling 4d6 drop the lowest (shows each roll's dice, re-roll as often as you like). Standard
+  array and rolled scores are given to abilities from drop-downs, each number once. Apply to sheet writes
+  the six scores. These are base scores: bonuses from species or background are not added, so add
+  them on the sheet afterwards. You can still type any score by hand.
 - **Compare:** entries with the same name in several books (a Bugbear from Volo's, Eberron and Monsters
   of the Multiverse; Acolyte in 2014 and 2024) show "N versions". Compare versions, or tick any 2 to 4
   entries with Compare, to see them side by side. Species compare creature type, size, speed, ability
@@ -127,7 +134,6 @@ custom entry. Records carry their own `schemaVersion` (currently 2); older recor
 read, and the same upgrade will apply to old backups. Blank rows are dropped when saving.
 
 **Still to do in M3**
-- A guided ability score step (standard array, point buy, rolled).
 - A guided "walk me through creation" flow on top of the pickers.
 - 2024 species lineages (for example which Elf lineage) are not selectable yet, only visible in details.
 - Backup and restore: export one character or all as versioned JSON, import with validation, duplicate
@@ -140,6 +146,10 @@ read, and the same upgrade will apply to old backups. Blank rows are dropped whe
       Use this. The sheet shows the species. Editing the species text marks it custom in the picker.
 - [ ] Choose background from book: pick Acolyte, then Compare versions (2014 vs 2024).
 - [ ] Add a class row with no name, reload: it quietly disappears, no error.
+- [ ] Ability scores > Set scores: standard array (each number used once), point buy (cannot exceed 27
+      points or leave 8 to 15), and a roll. Apply to sheet, then check the six fields on the sheet.
+- [ ] On a 2024 Wizard, the subclass list shows a "2024 subclasses" section and a separate
+      "2014 subclasses, older rules" section.
 - [ ] Add class from book: pick Wizard, then a subclass, back to the sheet, set the level. Change the class and
       confirm the subclass clears. Compare versions on Wizard (2014 against 2024) and read the feature levels.
 - [ ] A 2024 character lists 2024 species, backgrounds and classes only.

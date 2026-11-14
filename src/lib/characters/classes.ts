@@ -25,6 +25,11 @@ export const subclassOptions = (list: EntityMeta[], classId: string, ruleset: Ed
     .filter((m) => m.type === 'subclass' && isSubclassOf(m.id, classId))
     .sort((a, b) => Number(b.edition === ruleset) - Number(a.edition === ruleset) || byName(a, b));
 
+/** Splits subclass options into the character's own ruleset and the other one, keeping each list's order. */
+export function splitByRuleset(options: EntityMeta[], ruleset: Edition): { own: EntityMeta[]; other: EntityMeta[] } {
+  return { own: options.filter((m) => m.edition === ruleset), other: options.filter((m) => m.edition !== ruleset) };
+}
+
 const sameChoice = (a: Choice, b: Choice) => (a.ref || b.ref ? a.ref === b.ref : a.name === b.name);
 
 /**

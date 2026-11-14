@@ -1,4 +1,4 @@
-import { newCharacter, normalizeCharacter, validateCharacter, type Character, type Choice, type ClassLevel, type NewCharacterInput } from './model';
+import { newCharacter, normalizeCharacter, validateCharacter, type AbilityScores, type Character, type Choice, type ClassLevel, type NewCharacterInput } from './model';
 import * as repo from './repository';
 
 // Application operations on characters. UI components call these, never the repository.
@@ -49,6 +49,13 @@ export async function setClasses(id: string, classes: ClassLevel[]): Promise<Cha
   const current = await repo.getCharacter(id);
   if (!current) throw new CharacterError(`Character ${id} not found`);
   return updateCharacter(id, { choices: { ...current.choices, classes } });
+}
+
+/** Replaces the six ability scores. */
+export async function setAbilityScores(id: string, abilityScores: AbilityScores): Promise<Character> {
+  const current = await repo.getCharacter(id);
+  if (!current) throw new CharacterError(`Character ${id} not found`);
+  return updateCharacter(id, { choices: { ...current.choices, abilityScores } });
 }
 
 export const removeCharacter = (id: string) => repo.deleteCharacter(id);

@@ -100,6 +100,7 @@
 </Card>
 
 <Card title="Ability scores">
+  <div class="add"><Button onclick={() => chooseFromBook('abilities')}>Set scores: standard array, point buy or roll</Button></div>
   <div class="abilities">
     {#each ABILITIES as ability}
       <NumberField label={labels[ability]} min={1} max={30} bind:value={draft.choices.abilityScores[ability]} onchange={save} />
