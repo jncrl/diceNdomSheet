@@ -91,7 +91,7 @@ Known gaps:
 - [ ] Classes > Wizard (2024): features by level expand, subclasses are listed.
 - [ ] Airplane mode: search and open entries still work.
 
-## Milestone 3: characters (in progress)
+## Milestone 3: characters (feature complete, in testing)
 
 Characters tab. The sheet is manual first: you can fill in everything by hand, so homebrew and
 house rules always work, and the book pickers are optional shortcuts that fill the same fields.
@@ -111,7 +111,25 @@ Nothing is calculated.
   subclasses" sections with counts. A 2024 class shows its own 2024 subclasses first, then the 2014 ones
   written for it under their own heading (older rules). Changing a row's class drops its subclass; the
   level stays on the sheet. Show details displays the full book text.
-- **Ability scores:** in the Ability scores card, "Set scores" opens a generator with three methods:
+- **Lineages:** 2024 species (and a few 2014 ones) keep their lineages, ancestries and legacies inside the
+  species entry: Elf's Drow, High Elf and Wood Elf, Dragonborn's ten colours, Goliath's giant ancestries,
+  Tiefling's legacies, Gnome, Shifter and more. After picking such a species a "Lineage" list appears
+  (None for the base species) and the chosen lineage's trait text is shown. A lineage is saved as the
+  character's variant, so it appears on the sheet and clears when the species changes.
+- **Guided creation:** "Create and guide me" (or "Walk me through creation" on the sheet) steps through
+  Species, Background, Class, Base ability scores and Ability score bonuses, using the same screens as the
+  sheet's buttons. Every step has Back and Next, nothing is required, and "Leave guide" returns to the
+  sheet. "Create blank sheet" skips it.
+- **Backup and restore:** the Characters list has a Backup and restore card, and each sheet has "Export this
+  character". Export downloads a JSON file (all characters, or one). Import reads a file and shows what it
+  contains before anything changes: how many are new, how many match a saved character (with which copy was
+  edited more recently), and which are unreadable and why. For characters that are already saved you choose
+  Keep both (the imported one gets a new id and "(imported)" on its name), Replace mine, or Skip. Everything
+  in a character is kept: details, choices, bonuses, equipment and progression. Characters are checked
+  before import and older records are upgraded, so a bad entry is reported and skipped, never half-imported.
+  The backup has its own format version (`tome-sheet-backup`, version 1), separate from the database and
+  from each character's `schemaVersion`; a backup from a newer app version is refused with a clear message.
+- **Ability scores:** in the Ability scores card, "Set base scores" opens a generator with three methods:
   the standard array (15, 14, 13, 12, 10, 8), point buy (27 points, scores 8 to 15, live cost and points
   left) and rolling 4d6 drop the lowest (shows each roll's dice, re-roll as often as you like). Standard
   array and rolled scores are given to abilities from drop-downs, each number once. Apply base scores writes
@@ -140,11 +158,9 @@ offline and for homebrew. The id links back to the book. Editing the name of a b
 custom entry. Records carry their own `schemaVersion` (currently 2); older records are upgraded when
 read, and the same upgrade will apply to old backups. Blank rows are dropped when saving.
 
-**Still to do in M3**
-- A guided "walk me through creation" flow on top of the pickers.
-- 2024 species lineages (for example which Elf lineage) are not selectable yet, only visible in details.
-- Backup and restore: export one character or all as versioned JSON, import with validation, duplicate
-  id handling. The backup format will be versioned separately from the database schema.
+**Still to do in M3:** real use on the phone, then fixes, then a merge to `main`. Known limits: subclasses
+cannot be compared side by side, class feature text is only in Browse (compare shows feature levels), feats
+are typed by hand so their ability increases go in Other, and the 20-score cap is not enforced.
 
 ### M3 acceptance test (phone)
 - [ ] Characters > New character: a 2014 character opens its sheet.
@@ -156,6 +172,13 @@ read, and the same upgrade will apply to old backups. Blank rows are dropped whe
 - [ ] Ability score bonuses: with a 2014 Half-Elf, pick two abilities and apply, with a 2024 Acolyte switch
       between the +2/+1 and +1/+1/+1 options and apply. The sheet shows bonus, total and modifier under
       each score. Change the species and confirm its bonus is removed. Put a +1 in Other and confirm it stays.
+- [ ] Create and guide me: step through all five steps with Next, skip one, then Finish. Leave guide on a
+      later attempt and confirm the sheet keeps what was picked.
+- [ ] Lineages: a 2024 Elf shows Drow, High Elf and Wood Elf; pick one and the trait text appears and the sheet
+      shows it. A 2024 Dragonborn lists ten colours. Change species and the lineage clears.
+- [ ] Backup: Export all, then delete a character, then Import the file: it comes back complete. Import the same
+      file again and try Keep both, Replace mine and Skip. Export one character from its sheet.
+- [ ] Import something that is not a backup (a photo, a text file): a clear message, nothing changes.
 - [ ] Ability scores > Set base scores: standard array (each number used once), point buy (cannot exceed 27
       points or leave 8 to 15), and a roll. Apply to sheet, then check the six fields on the sheet.
 - [ ] On a 2024 Wizard, the subclass list shows a "2024 subclasses" section and a separate
@@ -203,5 +226,5 @@ The last four need network access to the mirror, so they are not part of CI.
 
 ## Roadmap
 M0 scaffold and PWA (done) | M1 mirror sync and cache (done) | M2 search and detail (done) |
-M3 characters and creation (in progress) | M4 pinning and spell slots | M5 play-time basics and level-up |
+M3 characters and creation (feature complete, in testing) | M4 pinning and spell slots | M5 play-time basics and level-up |
 M6 avatar builder | M7 hardening

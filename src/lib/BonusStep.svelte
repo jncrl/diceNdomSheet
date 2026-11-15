@@ -27,7 +27,7 @@
 {#if species?.ref}
   <BonusSourceCard title={`Species: ${species.name}`} entityId={species.ref} current={bonuses.species} onapply={(b) => onapply('species', b)} />
 {/if}
-{#if subspecies?.ref}
+{#if subspecies?.ref && !subspecies.ref.includes('::')}
   <BonusSourceCard title={`Variant: ${subspecies.name}`} entityId={subspecies.ref} current={bonuses.subspecies} onapply={(b) => onapply('subspecies', b)} />
 {/if}
 {#if background?.ref}

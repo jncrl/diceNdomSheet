@@ -1,8 +1,11 @@
 <script lang="ts">
+  import { downloadText } from './app/files';
+  import { characterFileName } from './characters/backup';
   import { navigate } from './app/navigation';
+  import { guideRoute } from './characters/steps';
   import { ABILITIES, abilityBonusTotals, abilityModifier, withName, type Character } from './characters/model';
   import { SKILLS } from './characters/skills';
-  import { saveSections } from './characters/store.svelte';
+  import { exportBackup, saveSections } from './characters/store.svelte';
   import Button from './ui/Button.svelte';
   import Card from './ui/Card.svelte';
   import Checkbox from './ui/Checkbox.svelte';
@@ -23,6 +26,17 @@
     const snap = $state.snapshot(draft);
     const saved = await saveSections(snap.id, { details: snap.details, choices: snap.choices, equipment: snap.equipment });
     status = saved ? 'saved' : 'error';
+  }
+
+  async function guide() {
+    await save();
+    navigate('characters', guideRoute(character.id, 'species'));
+  }
+
+  async function exportThis() {
+    await save();
+    const result = await exportBackup([character.id]);
+    if (result?.count) downloadText(characterFileName(draft), result.text);
   }
 
   async function chooseFromBook(step: string) {
@@ -50,6 +64,10 @@
 
 <Card title="Identity">
   <div class="stack">
+    <div class="add">
+      <Button onclick={() => guide()}>Walk me through creation</Button>
+      <Button onclick={exportThis}>Export this character</Button>
+    </div>
     <Input label="Name" bind:value={draft.details.name} maxlength={60} onchange={save} />
     <p class="muted">{draft.details.ruleset} rules</p>
 

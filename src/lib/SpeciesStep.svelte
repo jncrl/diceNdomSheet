@@ -1,8 +1,9 @@
 <script lang="ts">
   import type { Catalog } from './catalog';
   import type { Character, Choice } from './characters/model';
-  import { subspeciesOptions } from './characters/species';
+  import { isLineageRef, subspeciesOptions } from './characters/species';
   import EntryPicker from './EntryPicker.svelte';
+  import LineageList from './LineageList.svelte';
   import OptionList from './ui/OptionList.svelte';
 
   let { character, onchoose }: { character: Character; onchoose: (species?: Choice, subspecies?: Choice) => void } = $props();
@@ -29,9 +30,18 @@
       <OptionList
         label="Variant"
         options={[{ value: '', label: 'None (base species)' }, ...variants.map((m) => ({ value: m.id, label: m.name, hint: m.source }))]}
-        value={subspecies?.ref ?? ''}
+        value={subspecies?.ref && !isLineageRef(subspecies.ref) ? subspecies.ref : ''}
         onselect={(id) => onchoose(species, id ? entry(catalog, id) : undefined)}
       />
+    {/if}
+    {#if species?.ref}
+      {#key species.ref}
+        <LineageList
+          speciesId={species.ref}
+          selected={subspecies?.ref && isLineageRef(subspecies.ref) ? subspecies : undefined}
+          onselect={(choice) => onchoose(species, choice)}
+        />
+      {/key}
     {/if}
   {/snippet}
 </EntryPicker>

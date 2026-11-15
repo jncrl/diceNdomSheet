@@ -29,6 +29,7 @@ const species = await import('../src/lib/characters/species');
 const options = await import('../src/lib/characters/options');
 const classes = await import('../src/lib/characters/classes');
 const abilities = await import('../src/lib/characters/abilities');
+const steps = await import('../src/lib/characters/steps');
 const bonuses = await import('../src/lib/characters/bonuses');
 const { SKILLS } = await import('../src/lib/characters/skills');
 const { countCharacters } = await import('../src/lib/characters/repository');
@@ -263,6 +264,64 @@ await test('setClasses saves book and custom classes; a subclass from another cl
   const bare = model.newCharacter({ name: 'Pia', ruleset: '2014' });
   bare.choices.classes = [{ class: { name: 'Artificer', ref: 'class|artificer|tce' }, subclass: evo, level: 1 }];
   assert.ok(model.validateCharacter(bare).length > 0);
+});
+
+const elf24 = { name: 'Elf', ref: 'race|elf|xphb' };
+const drowLineage = { name: 'Drow Lineage', ref: 'race|elf|xphb::Elf; Drow Lineage' };
+
+await test('lineages in species entries: plain versions, templates, labels and swapped-in traits', () => {
+  const trait = (name: string) => ({ type: 'entries', name, entries: [`${name} text`] });
+  const elf = { _versions: [
+    { name: 'Elf; Drow Lineage', source: 'XPHB', _mod: { entries: [{ mode: 'replaceArr', replace: 'Elven Lineage', items: trait('Elven Lineage (Drow)') }] }, darkvision: 120 },
+    { name: 'Elf; High Elf Lineage', source: 'XPHB', _mod: { entries: [{ mode: 'replaceArr', replace: 'Elven Lineage', items: trait('Elven Lineage (High Elf)') }] } }
+  ] };
+  const l = species.lineageOptions(elf);
+  assert.deepEqual(l.map((x) => [x.key, x.label]), [['Elf; Drow Lineage', 'Drow Lineage'], ['Elf; High Elf Lineage', 'High Elf Lineage']]);
+  assert.equal((l[0].trait as any).name, 'Elven Lineage (Drow)');
+
+  // a single (non-array) change, as Goliath and Tiefling use
+  const goliath = { _versions: [{ name: 'Goliath; Cloud Giant Ancestry', _mod: { entries: { mode: 'replaceArr', replace: 'Giant Ancestry', items: trait('Giant Ancestry (Cloud)') } } }] };
+  assert.equal((species.lineageOptions(goliath)[0].trait as any).name, 'Giant Ancestry (Cloud)');
+
+  // Dragonborn style: one abstract template filled in once per colour
+  const dragon = { _versions: [{
+    _abstract: { name: 'Dragonborn ({{color}})', _mod: { entries: [{ mode: 'replaceArr', replace: 'Breath Weapon', items: { type: 'entries', name: 'Breath Weapon', entries: ['{{damageType}} damage'] } }] } },
+    _implementations: [{ _variables: { color: 'Black', damageType: 'Acid' } }, { _variables: { color: 'Blue', damageType: 'Lightning' } }]
+  }] };
+  const d = species.lineageOptions(dragon);
+  assert.deepEqual(d.map((x) => [x.key, x.label]), [['Dragonborn (Black)', 'Black'], ['Dragonborn (Blue)', 'Blue']]);
+  assert.deepEqual((d[1].trait as any).entries, ['Lightning damage']);
+  const chromatic = { _versions: [{ _abstract: { name: 'Dragonborn (Chromatic; {{color}})' }, _implementations: [{ _variables: { color: 'Red' } }] }] };
+  assert.deepEqual(species.lineageOptions(chromatic).map((x) => x.label), ['Red']);
+
+  // versions without a swapped-in trait, and entries with no versions
+  const kobold = { _versions: [{ name: 'Kobold; Craftiness', _mod: { name: 'x' } }] };
+  assert.equal(species.lineageOptions(kobold)[0].trait, undefined);
+  assert.deepEqual(species.lineageOptions({}), []);
+  assert.deepEqual(species.lineageOptions({ _versions: [{ _abstract: { name: 'X' } }, 7, null] }), []);
+});
+
+await test('a lineage is a valid variant of its own species only', async () => {
+  assert.equal(species.lineageRef('race|elf|xphb', 'Elf; Drow Lineage'), drowLineage.ref);
+  assert.equal(species.baseSpeciesId(drowLineage.ref), 'race|elf|xphb');
+  assert.equal(species.baseSpeciesId('subrace|drow|phb|elf|phb'), 'race|elf|phb');
+  assert.equal(species.baseSpeciesId('spell|x::y'), null);
+  assert.equal(species.isLineageRef(drowLineage.ref), true);
+  assert.equal(species.isLineageRef('subrace|drow|phb|elf|phb'), false);
+  const c = model.newCharacter({ name: 'Vee', ruleset: '2024' });
+  c.choices.species = elf24;
+  c.choices.subspecies = drowLineage;
+  assert.deepEqual(model.validateCharacter(c), []);
+  c.choices.species = { name: 'Dwarf', ref: 'race|dwarf|xphb' };
+  assert.ok(model.validateCharacter(c).length > 0);
+  const made = await service.createCharacter({ name: 'Wyn', ruleset: '2024' });
+  const u = await service.chooseSpecies(made.id, elf24, drowLineage);
+  assert.deepEqual(u.choices.subspecies, drowLineage);
+  assert.deepEqual((await service.chooseSpecies(made.id, elf24, undefined)).choices.subspecies, undefined);
+  // switching species drops the lineage; custom species keeps the typed lineage name but loses the link
+  await service.chooseSpecies(made.id, elf24, drowLineage);
+  const custom = await service.updateCharacter(made.id, { choices: { ...(await service.getById(made.id))!.choices, species: { name: 'Moon Elf' } } });
+  assert.deepEqual(custom.choices.subspecies, { name: 'Drow Lineage' });
 });
 
 await test('a subrace from a different species is rejected by validation', () => {
@@ -520,6 +579,17 @@ await test('changing the book species, variant or background clears only the bon
   // setting base scores and classes keeps bonuses
   u = await service.setAbilityScores(c.id, { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 });
   assert.deepEqual(u.choices.abilityBonuses, { other: { str: 1 } });
+});
+
+await test('the guided flow visits the pick screens in order and knows its ends', () => {
+  assert.deepEqual(steps.GUIDE_STEPS.map((s) => s.id), ['species', 'background', 'class', 'abilities', 'bonuses']);
+  assert.deepEqual(steps.guideNeighbours('species'), { number: 1, total: 5, previous: null, next: 'background' });
+  assert.deepEqual(steps.guideNeighbours('class'), { number: 3, total: 5, previous: 'background', next: 'abilities' });
+  assert.deepEqual(steps.guideNeighbours('bonuses'), { number: 5, total: 5, previous: 'abilities', next: null });
+  assert.equal(steps.guideRoute('abc', 'class'), 'abc/guide/class');
+  assert.equal(steps.isGuideStep('abilities'), true);
+  assert.equal(steps.isGuideStep('skills'), false);
+  assert.equal(steps.guideLabel('bonuses'), 'Ability score bonuses');
 });
 
 await test('syncing book data does not touch characters', async () => {

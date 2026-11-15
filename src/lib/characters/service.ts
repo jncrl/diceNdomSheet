@@ -1,4 +1,5 @@
 import { dropBonuses, newCharacter, normalizeCharacter, validateCharacter, type AbilityScores, type BonusSource, type Character, type Choice, type ClassLevel, type NewCharacterInput, type ScoreBonus } from './model';
+import { applyPlan, backupToText, createBackup, parseBackup, planImport, type DuplicatePolicy, type ImportPlan } from './backup';
 import * as repo from './repository';
 
 // Application operations on characters. UI components call these, never the repository.
@@ -72,6 +73,27 @@ export async function setAbilityBonus(id: string, source: BonusSource, bonus?: S
   if (bonus) bonuses[source] = bonus;
   else delete bonuses[source];
   return updateCharacter(id, { choices: { ...current.choices, abilityBonuses: bonuses } });
+}
+
+/** The backup file text for the given characters, or all of them. */
+export async function exportBackup(ids?: string[]): Promise<{ text: string; count: number }> {
+  const all = await repo.listCharacters();
+  const chosen = ids ? all.filter((c) => ids.includes(c.id)) : all;
+  return { text: backupToText(createBackup(chosen)), count: chosen.length };
+}
+
+/** Reads a backup file and works out what importing it would do, without saving anything. */
+export async function previewImport(text: string): Promise<{ ok: true; plan: ImportPlan } | { ok: false; error: string }> {
+  const parsed = parseBackup(text);
+  if (!parsed.ok) return parsed;
+  return { ok: true, plan: planImport(parsed.characters, await repo.listCharacters(), parsed.exportedAt) };
+}
+
+/** Saves the characters of a plan. All are written together or none are. */
+export async function importCharacters(plan: ImportPlan, policy: DuplicatePolicy): Promise<{ imported: number; skipped: number }> {
+  const { write, skipped } = applyPlan(plan, policy, () => crypto.randomUUID());
+  await repo.saveCharacters(write);
+  return { imported: write.length, skipped };
 }
 
 export const removeCharacter = (id: string) => repo.deleteCharacter(id);

@@ -16,6 +16,9 @@ export const saveCharacter = async (character: Character) => {
   return character;
 };
 
+/** Saves several characters all-or-nothing. */
+export const saveCharacters = (characters: Character[]) => db.characters.bulkPut(characters);
+
 export const deleteCharacter = (id: string) => db.characters.delete(id);
 
 export const countCharacters = () => db.characters.count();

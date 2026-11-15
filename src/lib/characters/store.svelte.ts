@@ -1,3 +1,4 @@
+import type { DuplicatePolicy, ImportPlan } from './backup';
 import type { AbilityScores, BonusSource, Character, Choice, ClassLevel, NewCharacterInput, ScoreBonus } from './model';
 import * as service from './service';
 
@@ -103,6 +104,34 @@ export async function setAbilityBonus(id: string, source: BonusSource, bonus?: S
     return updated;
   } catch (e) {
     roster.error = `Could not save ability bonus: ${message(e)}`;
+    return null;
+  }
+}
+
+export async function exportBackup(ids?: string[]) {
+  try {
+    return await service.exportBackup(ids);
+  } catch (e) {
+    roster.error = `Could not export: ${message(e)}`;
+    return null;
+  }
+}
+
+export async function previewImport(text: string) {
+  try {
+    return await service.previewImport(text);
+  } catch (e) {
+    return { ok: false as const, error: `Could not read the file: ${message(e)}` };
+  }
+}
+
+export async function importCharacters(plan: ImportPlan, policy: DuplicatePolicy) {
+  try {
+    const result = await service.importCharacters(plan, policy);
+    await loadRoster();
+    return result;
+  } catch (e) {
+    roster.error = `Could not import: ${message(e)}`;
     return null;
   }
 }

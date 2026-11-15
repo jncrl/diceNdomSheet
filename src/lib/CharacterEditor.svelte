@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { navigate } from './app/navigation';
   import { applyClassChoice, applySubclassChoice } from './characters/classes';
+  import { guideLabel, guideNeighbours, guideRoute, isGuideStep } from './characters/steps';
   import type { AbilityScores, BonusSource, Character, Choice, ScoreBonus } from './characters/model';
   import { loadCharacter, setAbilityBonus, setAbilityScores, setBackground, setClasses, setSpecies } from './characters/store.svelte';
   import AbilityStep from './AbilityStep.svelte';
@@ -12,21 +13,25 @@
   import SpeciesStep from './SpeciesStep.svelte';
   import Button from './ui/Button.svelte';
 
-  // route is `<id>` for the sheet, `<id>/<picker>` for a pick-from-book screen, and
-  // `<id>/class/<row>` (or `<id>/class/new`) for the class picker.
+  // route is `<id>` for the sheet, `<id>/<picker>` for a pick-from-book screen,
+  // `<id>/class/<row>` (or `<id>/class/new`) for the class picker, and `<id>/guide/<step>` for the
+  // guided flow, which shows those same screens one after another.
   let { route }: { route: string } = $props();
 
   const parse = () => {
-    const [id, picker = '', arg = ''] = route.split('/');
-    return { id, picker, row: arg === 'new' || arg === '' ? null : Number(arg) };
+    const [id, first = '', arg = ''] = route.split('/');
+    const guided = first === 'guide' && isGuideStep(arg);
+    return { id, guided, step: guided ? arg : null, picker: guided ? arg : first, row: guided || arg === 'new' || arg === '' ? null : Number(arg) };
   };
-  const { id, picker, row } = parse();
+  const { id, picker, row, guided, step } = parse();
   let classRow = $state<number | null>(row); // the class row being picked, null until one is added
 
   let character = $state<Character | null | undefined>(undefined); // undefined while loading, null if not found
 
   onMount(async () => {
     character = (await loadCharacter(id)) ?? null;
+    // In the guide the class step edits the first class, or adds one if there is none yet.
+    if (guided && picker === 'class' && character?.choices.classes.length) classRow = 0;
   });
 
   async function chooseSpecies(species?: Choice, subspecies?: Choice) {
@@ -70,11 +75,28 @@
   }
 
   const back = () => (picker ? navigate('characters', id) : navigate('characters'));
+  const around = step ? guideNeighbours(step) : null;
+  const go = (to: Parameters<typeof guideRoute>[1]) => navigate('characters', guideRoute(id, to));
 </script>
 
 <div class="bar">
-  <Button variant="ghost" onclick={back}>{picker ? 'Back to sheet' : 'Back to characters'}</Button>
+  <Button variant="ghost" onclick={back}>{guided ? 'Leave guide' : picker ? 'Back to sheet' : 'Back to characters'}</Button>
 </div>
+
+{#snippet footer()}
+  {#if around && step}
+    <div class="done guide">
+      {#if around.previous}<Button onclick={() => go(around.previous!)}>Back</Button>{/if}
+      {#if around.next}
+        <Button variant="primary" onclick={() => go(around.next!)}>Next: {guideLabel(around.next)}</Button>
+      {:else}
+        <Button variant="primary" onclick={() => navigate('characters', id)}>Finish</Button>
+      {/if}
+    </div>
+  {:else}
+    <div class="done"><Button variant="primary" onclick={back}>Done</Button></div>
+  {/if}
+{/snippet}
 
 {#if character === undefined}
   <p class="muted">Loading...</p>
@@ -82,9 +104,10 @@
   <p class="muted">This character no longer exists.</p>
 {:else}
   <h2>{character.details.name}</h2>
+  {#if around && step}<p class="muted">Step {around.number} of {around.total}: {guideLabel(step)}. You can skip any step.</p>{/if}
   {#if picker === 'species'}
     <SpeciesStep {character} onchoose={chooseSpecies} />
-    <div class="done"><Button variant="primary" onclick={back}>Done</Button></div>
+    {@render footer()}
   {:else if picker === 'background'}
     <EntryPicker
       type="background"
@@ -95,16 +118,16 @@
       selected={character.choices.background}
       onchoose={chooseBackground}
     />
-    <div class="done"><Button variant="primary" onclick={back}>Done</Button></div>
+    {@render footer()}
   {:else if picker === 'bonuses'}
     <BonusStep {character} onapply={applyBonus} />
-    <div class="done"><Button variant="primary" onclick={back}>Done</Button></div>
+    {@render footer()}
   {:else if picker === 'abilities'}
     <AbilityStep onapply={applyScores} />
-    <div class="done"><Button variant="primary" onclick={back}>Done</Button></div>
+    {@render footer()}
   {:else if picker === 'class'}
     <ClassStep {character} index={classRow} onclass={chooseClass} onsubclass={chooseSubclass} />
-    <div class="done"><Button variant="primary" onclick={back}>Done</Button></div>
+    {@render footer()}
   {:else}
     <CharacterSheet {character} />
   {/if}
@@ -113,6 +136,7 @@
 <style>
   .bar { display: flex; }
   .done { margin-top: var(--space-2); }
+  .guide { display: flex; gap: var(--space-2); flex-wrap: wrap; }
   .muted { color: var(--color-text-muted); margin: 0; }
   h2 { font-size: var(--font-size-lg); }
 </style>

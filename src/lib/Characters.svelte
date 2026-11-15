@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { navigate } from './app/navigation';
+  import { guideRoute } from './characters/steps';
+  import BackupCard from './BackupCard.svelte';
   import CharacterEditor from './CharacterEditor.svelte';
   import { characterSummary } from './characters/model';
   import { addCharacter, deleteCharacter, loadRoster, roster } from './characters/store.svelte';
@@ -29,14 +31,14 @@
     creating = true;
   }
 
-  async function create() {
+  async function create(guided = true) {
     if (!name.trim() || busy) return;
     busy = true;
     const created = await addCharacter({ name, ruleset });
     busy = false;
     if (created) {
       creating = false;
-      navigate('characters', created.id);
+      navigate('characters', guided ? guideRoute(created.id, 'species') : created.id);
     }
   }
 
@@ -55,7 +57,8 @@
       <Input label="Name" bind:value={name} maxlength={60} placeholder="Character name" />
       <Segmented label="Ruleset" options={rulesets} bind:value={ruleset} />
       <div class="actions">
-        <Button type="submit" variant="primary" disabled={!name.trim() || busy}>Create</Button>
+        <Button type="submit" variant="primary" disabled={!name.trim() || busy}>Create and guide me</Button>
+        <Button disabled={!name.trim() || busy} onclick={() => void create(false)}>Create blank sheet</Button>
         <Button variant="ghost" onclick={() => (creating = false)}>Cancel</Button>
       </div>
     </form>
@@ -89,6 +92,8 @@
     </li>
   {/each}
 </ul>
+
+  <BackupCard />
 {/if}
 
 <style>
