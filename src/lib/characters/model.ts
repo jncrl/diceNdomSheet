@@ -332,3 +332,190 @@ export function validateCharacter(value: unknown): string[] {
 
   return errors;
 }
+
+// ---- Schema v3 (engine-ready shape; migration is pure and non-breaking for v2 UI) -----------
+
+export const CHARACTER_V3_SCHEMA_VERSION = 3;
+
+export interface HpGainV3 {
+  method: 'max' | 'average' | 'rolled' | 'manual';
+  value: number;
+}
+
+export interface ClassLevelV3 {
+  class: Choice;
+  subclass?: Choice;
+  level: number;
+  picks: Record<string, Choice[]>;
+  hpGain: HpGainV3[];
+}
+
+export interface AsiChoiceV3 {
+  source: 'species' | 'subspecies' | 'background' | 'asi' | 'feat' | 'other';
+  bonuses: ScoreBonus;
+}
+
+export interface FeatEntryV3 {
+  feat: Choice;
+  from: 'asi' | 'background' | 'species' | 'class' | 'other';
+  level?: number;
+}
+
+export interface SkillChoiceV3 {
+  key: string;
+  rank: 'half' | 'proficient' | 'expertise';
+  from?: string;
+}
+
+export interface SpellEntryV3 {
+  ref: Choice;
+  classId?: string;
+  from: string;
+  prepared?: boolean;
+}
+
+export interface EquipmentItemV3 extends EquipmentItem {
+  equipped?: boolean;
+  attuned?: boolean;
+  container?: string;
+}
+
+export interface CharacterStateV3 {
+  hp: { current: number; temp: number };
+  hitDiceUsed: Record<string, number>;
+  slotsUsed: Record<number, number>;
+  pactSlotsUsed: number;
+  resourcesUsed: Record<string, number>;
+  toggles: Record<string, boolean>;
+  conditions: string[];
+  deathSaves: { successes: number; failures: number };
+  exhaustion: number;
+  inspiration: boolean;
+  currency: Record<'cp' | 'sp' | 'ep' | 'gp' | 'pp', number>;
+}
+
+export interface CharacterV3 {
+  id: string;
+  schemaVersion: 3;
+  createdAt: string;
+  updatedAt: string;
+  details: Character['details'];
+  build: {
+    species?: Choice;
+    subspecies?: Choice;
+    background?: Choice;
+    classes: ClassLevelV3[];
+    baseScores: AbilityScores;
+    asiChoices: AsiChoiceV3[];
+    feats: FeatEntryV3[];
+    skills: SkillChoiceV3[];
+    spells: SpellEntryV3[];
+    equipment: EquipmentItemV3[];
+    enabledSources: string[];
+  };
+  state: CharacterStateV3;
+  overrides: Record<string, { value: number | string; note?: string }>;
+  progression: { history: LevelRecord[] };
+}
+
+export const defaultCharacterState = (): CharacterStateV3 => ({
+  hp: { current: 0, temp: 0 },
+  hitDiceUsed: {},
+  slotsUsed: {},
+  pactSlotsUsed: 0,
+  resourcesUsed: {},
+  toggles: {},
+  conditions: [],
+  deathSaves: { successes: 0, failures: 0 },
+  exhaustion: 0,
+  inspiration: false,
+  currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 }
+});
+
+/** Pure migration from a v2 Character to schema v3. */
+export function migrateV2ToV3(c: Character): CharacterV3 {
+  const asiChoices: AsiChoiceV3[] = [];
+  for (const [source, bonuses] of Object.entries(c.choices.abilityBonuses ?? {})) {
+    if (bonuses && Object.keys(bonuses).length > 0) {
+      asiChoices.push({ source: source as AsiChoiceV3['source'], bonuses: { ...bonuses } });
+    }
+  }
+  const coreSources = c.details.ruleset === '2024' ? ['XPHB'] : ['PHB'];
+  return {
+    id: c.id,
+    schemaVersion: 3,
+    createdAt: c.createdAt,
+    updatedAt: c.updatedAt,
+    details: { ...c.details },
+    build: {
+      ...(c.choices.species ? { species: { ...c.choices.species } } : {}),
+      ...(c.choices.subspecies ? { subspecies: { ...c.choices.subspecies } } : {}),
+      ...(c.choices.background ? { background: { ...c.choices.background } } : {}),
+      classes: c.choices.classes.map((k) => ({
+        class: { ...k.class },
+        ...(k.subclass ? { subclass: { ...k.subclass } } : {}),
+        level: k.level,
+        picks: {},
+        hpGain: []
+      })),
+      baseScores: { ...c.choices.abilityScores },
+      asiChoices,
+      feats: c.choices.feats.map((feat) => ({ feat: { ...feat }, from: 'other' })),
+      skills: c.choices.skills.map((key) => ({ key, rank: 'proficient' })),
+      spells: c.choices.spells.map((ref) => ({ ref: { ...ref }, from: 'manual' })),
+      equipment: c.equipment.map((e) => ({ ...e })),
+      enabledSources: coreSources
+    },
+    state: defaultCharacterState(),
+    overrides: {},
+    progression: { history: [...c.progression.history] }
+  };
+}
+
+/** Upgrades v1 -> v2 -> v3 or v2 -> v3; leaves v3 or unrecognized records unchanged. */
+export function migrateCharacterToV3(raw: unknown): unknown {
+  const v2 = migrateCharacter(raw);
+  if (!isObject(v2)) return v2;
+  if (v2.schemaVersion === 3) return v2;
+  if (v2.schemaVersion === 2 && validateCharacter(v2).length === 0) {
+    return migrateV2ToV3(v2 as unknown as Character);
+  }
+  return v2;
+}
+
+/** Validates a schema v3 character record. */
+export function validateCharacterV3(value: unknown): string[] {
+  if (!isObject(value)) return ['CharacterV3 must be an object'];
+  const errors: string[] = [];
+  const bad = (msg: string) => errors.push(msg);
+
+  if (typeof value.id !== 'string' || !value.id) bad('id must be a non-empty string');
+  if (value.schemaVersion !== CHARACTER_V3_SCHEMA_VERSION) bad('schemaVersion must be 3');
+  if (!isIso(value.createdAt)) bad('createdAt must be an ISO timestamp');
+  if (!isIso(value.updatedAt)) bad('updatedAt must be an ISO timestamp');
+
+  if (!isObject(value.details)) bad('details must be an object');
+  else {
+    if (typeof value.details.name !== 'string' || !value.details.name.trim()) bad('details.name must be a non-empty string');
+    if (value.details.ruleset !== '2014' && value.details.ruleset !== '2024') bad('details.ruleset must be "2014" or "2024"');
+  }
+
+  if (!isObject(value.build)) bad('build must be an object');
+  else {
+    if (!Array.isArray(value.build.classes)) bad('build.classes must be an array');
+    if (!isObject(value.build.baseScores)) bad('build.baseScores must be an object');
+    else for (const a of ABILITIES) if (!isInt(value.build.baseScores[a], 1, 30)) bad(`build.baseScores.${a} must be an integer from 1 to 30`);
+    if (!Array.isArray(value.build.asiChoices)) bad('build.asiChoices must be an array');
+    if (!Array.isArray(value.build.feats)) bad('build.feats must be an array');
+    if (!Array.isArray(value.build.skills)) bad('build.skills must be an array');
+    if (!Array.isArray(value.build.spells)) bad('build.spells must be an array');
+    if (!Array.isArray(value.build.equipment)) bad('build.equipment must be an array');
+  }
+
+  if (!isObject(value.state)) bad('state must be an object');
+  if (!isObject(value.overrides)) bad('overrides must be an object');
+  if (!isObject(value.progression) || !Array.isArray(value.progression.history)) bad('progression.history must be an array');
+
+  return errors;
+}
+
