@@ -3,7 +3,11 @@
   import { characterFileName } from './characters/backup';
   import { navigate } from './app/navigation';
   import { guideRoute } from './characters/steps';
-  import { ABILITIES, abilityBonusTotals, abilityModifier, withName, type Character } from './characters/model';
+  import { ABILITIES, abilityBonusTotals, abilityModifier, migrateV2ToV3, withName, type Character } from './characters/model';
+  import { loadEngineContent } from './book/content';
+  import { derive } from './engine/derive';
+  import type { EngineContent } from './engine/types';
+  import SheetView from './sheet/SheetView.svelte';
   import { SKILLS } from './characters/skills';
   import { exportBackup, saveSections } from './characters/store.svelte';
   import Button from './ui/Button.svelte';
@@ -56,11 +60,28 @@
   const bonusTotals = $derived(abilityBonusTotals(draft));
   const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 
+  let engineContent = $state<EngineContent>({ sources: {}, classes: {}, items: {} });
+  $effect(() => {
+    const ruleset = draft.details.ruleset;
+    let active = true;
+    loadEngineContent(ruleset)
+      .then((loaded) => {
+        if (active) engineContent = loaded;
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  });
+  const derivedView = $derived(derive(migrateV2ToV3($state.snapshot(draft)), engineContent));
+
   const labels: Record<string, string> = { str: 'STR', dex: 'DEX', con: 'CON', int: 'INT', wis: 'WIS', cha: 'CHA' };
   const statusText = $derived({ idle: '', saving: 'Saving...', saved: 'All changes saved', error: 'Could not save' }[status]);
 </script>
 
 <p class="status" role="status">{statusText}</p>
+
+<SheetView view={derivedView} />
 
 <Card title="Identity">
   <div class="stack">
