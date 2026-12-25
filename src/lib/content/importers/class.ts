@@ -128,6 +128,76 @@ function extractSlotRows(groups: unknown): number[][] | undefined {
   return undefined;
 }
 
+function extractMulticlassRequirements(raw: unknown): ClassDef['multiclassRequirements'] {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, any>;
+  const pickScores = (src: Record<string, any>): Partial<Record<Ability, number>> => {
+    const out: Partial<Record<Ability, number>> = {};
+    for (const [k, v] of Object.entries(src)) {
+      if (VALID_ABILITIES.has(k) && typeof v === 'number') out[k as Ability] = v;
+    }
+    return out;
+  };
+
+  if (Array.isArray(obj.or)) {
+    const groups = obj.or
+      .filter((g: any) => g && typeof g === 'object')
+      .map((g: any) => pickScores(g))
+      .filter((g: Partial<Record<Ability, number>>) => Object.keys(g).length > 0);
+    return groups.length > 0 ? { or: groups } : undefined;
+  }
+
+  const all = pickScores(obj);
+  return Object.keys(all).length > 0 ? { all } : undefined;
+}
+
+function extractFeatProgression(j: Record<string, any>, features: ClassFeatureDef[]): number[] | undefined {
+  const levels = new Set<number>();
+  if (Array.isArray(j.featProgression)) {
+    for (const entry of j.featProgression) {
+      if (!entry || typeof entry !== 'object' || typeof entry.progression !== 'object') continue;
+      for (const [lvStr, count] of Object.entries(entry.progression as Record<string, unknown>)) {
+        const lv = Number.parseInt(lvStr, 10);
+        if (Number.isInteger(lv) && typeof count === 'number' && count > 0) levels.add(lv);
+      }
+    }
+  }
+  if (levels.size === 0) {
+    for (const f of features) {
+      if (/^ability score improvement$/i.test(f.name)) levels.add(f.level);
+    }
+  }
+  return levels.size > 0 ? [...levels].sort((a, b) => a - b) : undefined;
+}
+
+function extractSubclassLevel(j: Record<string, any>): number | undefined {
+  if (!Array.isArray(j.classFeatures)) return undefined;
+  for (const f of j.classFeatures) {
+    if (f && typeof f === 'object' && f.gainSubclassFeature === true && typeof f.classFeature === 'string') {
+      const lv = Number.parseInt(f.classFeature.split('|')[3] ?? '', 10);
+      if (Number.isInteger(lv) && lv > 0) return lv;
+    }
+  }
+  return undefined;
+}
+
+function extractPactProgression(scaleTables: ScaleTable): ClassDef['pactProgression'] {
+  const slotsTable = scaleTables.spell_slots;
+  const levelTable = scaleTables.slot_level;
+  if (!slotsTable || !levelTable) return undefined;
+  const out: { slots: number; level: number }[] = [];
+  for (let lv = 1; lv <= 20; lv++) {
+    const s = slotsTable[lv];
+    const l = levelTable[lv];
+    const slots = typeof s === 'number' ? s : Number.parseInt(String(s ?? ''), 10);
+    const slotLv = typeof l === 'number' ? l : Number.parseInt(String(l ?? ''), 10);
+    if (Number.isInteger(slots) && Number.isInteger(slotLv)) {
+      out.push({ slots, level: slotLv });
+    }
+  }
+  return out.length > 0 ? out : undefined;
+}
+
 export function importClass(entity: EntityLike): ClassDef {
   const j = entity.json;
   const ruleset: RulesetId = entity.edition ?? (j.edition === 'one' ? '2024' : '2014');
@@ -153,6 +223,12 @@ export function importClass(entity: EntityLike): ClassDef {
     }
   }
 
+  const scaleTables = importClassScaleTables(j.classTableGroups);
+  const subclassLevel = extractSubclassLevel(j);
+  const featProgression = extractFeatProgression(j, features);
+  const multiclassRequirements = extractMulticlassRequirements(j.multiclassing?.requirements);
+  const pactProgression = casterProgression === 'pact' ? extractPactProgression(scaleTables) : undefined;
+
   return {
     ref: entity.id,
     name: j.name ?? entity.name,
@@ -164,14 +240,20 @@ export function importClass(entity: EntityLike): ClassDef {
     toolProficiencies: parseProfList(sp.tools),
     multiclassArmorProficiencies: mc.armor ? parseProfList(mc.armor) : undefined,
     multiclassWeaponProficiencies: mc.weapons ? parseProfList(mc.weapons) : undefined,
+    ...(multiclassRequirements ? { multiclassRequirements } : {}),
+    ...(featProgression ? { featProgression } : {}),
+    ...(subclassLevel !== undefined ? { subclassLevel } : {}),
+    ...(typeof j.subclassTitle === 'string' ? { subclassTitle: j.subclassTitle } : {}),
     casterProgression,
     spellcastingAbility,
     cantripsKnown: Array.isArray(j.cantripProgression) ? [...j.cantripProgression] : undefined,
+    spellsKnown: Array.isArray(j.spellsKnownProgression) ? [...j.spellsKnownProgression] : undefined,
     preparedCount: Array.isArray(j.preparedSpellsProgression) ? [...j.preparedSpellsProgression] : undefined,
     preparedFormula:
       typeof j.preparedSpells === 'string' ? translatePreparedFormula(j.preparedSpells) : undefined,
     rowsSpellProgression: extractSlotRows(j.classTableGroups),
-    scaleTables: importClassScaleTables(j.classTableGroups),
+    ...(pactProgression ? { pactProgression } : {}),
+    scaleTables,
     features
   };
 }

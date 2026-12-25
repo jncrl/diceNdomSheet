@@ -12,6 +12,8 @@ export interface Ruleset {
   multiclassCasterContribution(progression: CasterProgression, level: number): number;
   /** Spell slot counts (1..9) for a combined multiclass caster level. */
   multiclassSlots(casterLevel: number): number[];
+  /** Number of spent Hit Dice recovered at the end of a long rest. */
+  hitDiceRecoveredOnLongRest(totalDice: number): number;
 }
 
 // Standard multiclass spell slot table (PHB 2014 p. 165; PHB 2024 p. 45).
@@ -68,7 +70,11 @@ const RULESET_2014: Ruleset = {
       case 'none': return 0;
     }
   },
-  multiclassSlots
+  multiclassSlots,
+  hitDiceRecoveredOnLongRest(totalDice) {
+    // PHB 2014 p. 186: regain spent Hit Dice up to half total (minimum 1).
+    return totalDice <= 0 ? 0 : Math.max(1, Math.floor(totalDice / 2));
+  }
 };
 
 const RULESET_2024: Ruleset = {
@@ -88,7 +94,11 @@ const RULESET_2024: Ruleset = {
       case 'none': return 0;
     }
   },
-  multiclassSlots
+  multiclassSlots,
+  hitDiceRecoveredOnLongRest(totalDice) {
+    // PHB 2024 Long Rest: regain all spent Hit Dice. (Verify against final print.)
+    return Math.max(0, totalDice);
+  }
 };
 
 export function getRuleset(id: RulesetId): Ruleset {

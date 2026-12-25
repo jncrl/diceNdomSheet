@@ -1,5 +1,7 @@
 import { evalExprSource, type ExprValue } from './expr';
+import { computeHitDicePools, computeMulticlassWarnings, computePendingChoices } from './progression';
 import { getRuleset } from './rules5e';
+import { computeSpellcasting } from './spellcasting';
 import {
   ABILITIES,
   STANDARD_SKILLS,
@@ -8,7 +10,6 @@ import {
   type ArmorDef,
   type AttackRow,
   type ClassDef,
-  type ClassSpellcastingView,
   type Cond,
   type DerivedStat,
   type Effect,
@@ -16,6 +17,7 @@ import {
   type EngineCharacter,
   type EngineContent,
   type FeatureView,
+  type PendingChoice,
   type ProfRank,
   type ResourceView,
   type ScaleValue,
@@ -642,64 +644,72 @@ export function derive(character: EngineCharacter, content: EngineContent): Shee
     };
   });
 
-  // ---- 10. Spellcasting ----
-  const spellClasses = resolvedClasses.filter(({ def }) => def && def.casterProgression !== 'none' && def.spellcastingAbility);
-  const nonPactClasses = spellClasses.filter(({ def }) => def!.casterProgression !== 'pact');
-  let casterLevel = 0;
-  let slots: number[] = [];
-  let pactSlots: { slots: number; level: number } | undefined;
-
-  if (nonPactClasses.length === 1) {
-    const { entry, def } = nonPactClasses[0];
-    casterLevel = ruleset.multiclassCasterContribution(def!.casterProgression, entry.level);
-    const row = def!.rowsSpellProgression?.[entry.level - 1];
-    slots = row ? [...row] : ruleset.multiclassSlots(casterLevel);
-  } else if (nonPactClasses.length >= 2) {
-    for (const { entry, def } of nonPactClasses) {
-      casterLevel += ruleset.multiclassCasterContribution(def!.casterProgression, entry.level);
-    }
-    slots = ruleset.multiclassSlots(casterLevel);
-  }
-
-  for (const { entry, def } of spellClasses) {
-    if (def!.casterProgression === 'pact' && def!.pactProgression) {
-      pactSlots = def!.pactProgression[entry.level - 1];
+  // ---- 10. Spellcasting (delegated to spellcasting.ts) ----
+  const spellClasses = resolvedClasses.filter(
+    (rc): rc is { entry: EngineCharacter['build']['classes'][number]; def: ClassDef } =>
+      Boolean(rc.def && rc.def.casterProgression !== 'none' && rc.def.spellcastingAbility)
+  );
+  const alwaysPreparedByClass = new Map<string, string[]>();
+  for (const se of allEffects) {
+    if (se.effect.t === 'spells' && se.effect.mode === 'always-prepared') {
+      const targetClass = spellClasses[0]?.def.ref.toLowerCase();
+      if (targetClass) {
+        alwaysPreparedByClass.set(targetClass, [
+          ...(alwaysPreparedByClass.get(targetClass) ?? []),
+          ...se.effect.refs
+        ]);
+      }
     }
   }
-
-  const byClass: ClassSpellcastingView[] = spellClasses.map(({ entry, def }) => {
-    const ab = def!.spellcastingAbility!;
-    const mod = abilities[ab].mod.value;
-    const dcParts: StatPart[] = [
-      { label: 'Base', delta: 8, source: 'base' },
-      { label: 'Proficiency', delta: prof.value, source: 'prof' },
-      { label: `${ab.toUpperCase()} mod`, delta: mod, source: `mod.${ab}` }
-    ];
-    const atkParts: StatPart[] = [
-      { label: 'Proficiency', delta: prof.value, source: 'prof' },
-      { label: `${ab.toUpperCase()} mod`, delta: mod, source: `mod.${ab}` }
-    ];
-    const cantripsVal = def!.cantripsKnown?.[entry.level - 1] ?? 0;
-    let preparedVal = 0;
-    if (def!.preparedCount?.[entry.level - 1] !== undefined) {
-      preparedVal = def!.preparedCount[entry.level - 1];
-    } else if (def!.preparedFormula) {
-      const classLookup = (ref: string) => (ref === 'level' ? entry.level : lookup(ref));
-      preparedVal = resolveNumber(def!.preparedFormula, classLookup, errors, statErrors, 'spell.prepared', `${def!.name} prepared`) ?? 0;
+  const spellcasting = computeSpellcasting({
+    ruleset,
+    spellClasses,
+    prof: prof.value,
+    abilityMod: (ab) => abilities[ab].mod.value,
+    lookup,
+    spells: character.build.spells ?? [],
+    alwaysPreparedByClass,
+    slotsUsed: character.state.slotsUsed ?? {},
+    pactSlotsUsed: character.state.pactSlotsUsed ?? 0,
+    applyModifiers: (statKey, baseParts, baseValue) =>
+      applyStatModifiers(statKey, baseParts, baseValue, allEffects, lookup, errors, statErrors),
+    onError: (statKey, msg) => {
+      errors.push(msg);
+      statErrors.set(statKey, msg);
     }
-
-    return {
-      classRef: def!.ref,
-      className: def!.name,
-      ability: ab,
-      dc: applyStatModifiers('spell.dc', dcParts, 8 + prof.value + mod, allEffects, lookup, errors, statErrors),
-      attack: applyStatModifiers('spell.attack', atkParts, prof.value + mod, allEffects, lookup, errors, statErrors),
-      cantrips: applyStatModifiers('spell.cantrips', [{ label: `${def!.name} ${entry.level}`, delta: cantripsVal, source: def!.ref }], cantripsVal, allEffects, lookup, errors, statErrors),
-      prepared: applyStatModifiers('spell.prepared', [{ label: `${def!.name} ${entry.level}`, delta: preparedVal, source: def!.ref }], preparedVal, allEffects, lookup, errors, statErrors)
-    };
   });
+  const { byClass } = spellcasting;
 
-  // ---- 11. Flat stat index & apply manual overrides last ----
+  // ---- 11. Progression (Hit Dice, pending choices, multiclass prerequisite warnings) ----
+  const hitDice = computeHitDicePools(resolvedClasses, character.state.hitDiceUsed);
+  const baseScoresForReq = { ...character.build.baseScores };
+  const multiclassWarnings = computeMulticlassWarnings(resolvedClasses, baseScoresForReq);
+
+  const choiceEffects: {
+    id: string;
+    label: string;
+    kind: PendingChoice['kind'];
+    count: number;
+    from: string[];
+    source: string;
+  }[] = [];
+  for (const se of allEffects) {
+    if (se.effect.t !== 'choice') continue;
+    const count = resolveNumber(se.effect.count, lookup, errors, statErrors, se.effect.id, se.effect.label) ?? 0;
+    if (count > 0) {
+      choiceEffects.push({
+        id: se.effect.id,
+        label: se.effect.label,
+        kind: se.effect.kind,
+        count,
+        from: se.effect.from,
+        source: se.sourceId
+      });
+    }
+  }
+  const pendingChoices = computePendingChoices(resolvedClasses, character.build.feats, choiceEffects);
+
+  // ---- 12. Flat stat index & apply manual overrides last ----
   const stats: Record<string, DerivedStat<number | string>> = {
     ac,
     initiative,
@@ -766,12 +776,15 @@ export function derive(character: EngineCharacter, content: EngineContent): Shee
     speed,
     ac,
     hp: { max: hpMax, current: character.state.hp.current, temp: character.state.hp.temp },
+    hitDice,
     attacks,
-    spellcasting: { casterLevel, slots, ...(pactSlots ? { pactSlots } : {}), byClass },
+    spellcasting,
     resources,
     actions,
     scales,
     features,
+    pendingChoices,
+    multiclassWarnings,
     grants: {
       senses,
       resists: uniqueStrings(resists),

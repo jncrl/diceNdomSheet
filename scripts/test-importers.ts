@@ -205,6 +205,67 @@ test('imports baseitem weapons and armor', () => {
   assert.equal(nonCombat, undefined);
 });
 
+test('imports multiclass requirements, feat progression, subclass level, and pact progression', () => {
+  const fighter = importClass({
+    id: 'class|fighter|xphb',
+    name: 'Fighter',
+    edition: '2024',
+    json: {
+      name: 'Fighter',
+      source: 'XPHB',
+      hd: { number: 1, faces: 10 },
+      proficiency: ['str', 'con'],
+      subclassTitle: 'Fighter Subclass',
+      multiclassing: { requirements: { or: [{ str: 13, dex: 13 }] } },
+      featProgression: [{ name: 'Feat', category: ['G'], progression: { '4': 1, '6': 1, '8': 1 } }],
+      classFeatures: [
+        'Fighting Style|Fighter|XPHB|1',
+        { classFeature: 'Fighter Subclass|Fighter|XPHB|3', gainSubclassFeature: true }
+      ]
+    }
+  });
+  assert.deepEqual(fighter.multiclassRequirements, { or: [{ str: 13, dex: 13 }] });
+  assert.deepEqual(fighter.featProgression, [4, 6, 8]);
+  assert.equal(fighter.subclassLevel, 3);
+  assert.equal(fighter.subclassTitle, 'Fighter Subclass');
+
+  const warlock = importClass({
+    id: 'class|warlock|phb',
+    name: 'Warlock',
+    edition: '2014',
+    json: {
+      name: 'Warlock',
+      source: 'PHB',
+      hd: { number: 1, faces: 8 },
+      proficiency: ['wis', 'cha'],
+      casterProgression: 'pact',
+      spellcastingAbility: 'cha',
+      cantripProgression: [2, 2, 2],
+      spellsKnownProgression: [2, 3, 4],
+      multiclassing: { requirements: { cha: 13 } },
+      classTableGroups: [
+        {
+          colLabels: ['Spell Slots', 'Slot Level'],
+          rows: [
+            [1, '1st'],
+            [2, '1st'],
+            [2, '2nd']
+          ]
+        }
+      ],
+      classFeatures: ['Ability Score Improvement|Warlock|PHB|4']
+    }
+  });
+  assert.deepEqual(warlock.multiclassRequirements, { all: { cha: 13 } });
+  assert.deepEqual(warlock.spellsKnown, [2, 3, 4]);
+  assert.deepEqual(warlock.featProgression, [4]);
+  assert.deepEqual(warlock.pactProgression, [
+    { slots: 1, level: 1 },
+    { slots: 2, level: 1 },
+    { slots: 2, level: 2 }
+  ]);
+});
+
 console.log(results.join('\n'));
 console.log(failed ? `\n${failed} test(s) failed` : `\nall ${results.length} tests passed`);
 process.exit(failed ? 1 : 0);
