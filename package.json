@@ -8,7 +8,7 @@
     "build": "svelte-check --tsconfig ./tsconfig.json && vite build",
     "preview": "vite preview --host",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "tsx scripts/test-characters.ts && tsx scripts/test-compare.ts && tsx scripts/test-backup.ts && tsx scripts/test-engine-expr.ts && tsx scripts/test-engine-derive.ts"
+    "test": "tsx scripts/test-characters.ts && tsx scripts/test-compare.ts && tsx scripts/test-backup.ts && tsx scripts/test-engine-expr.ts && tsx scripts/test-engine-derive.ts && tsx scripts/test-importers.ts"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
