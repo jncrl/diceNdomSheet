@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - chatgpt/m3-development
+      - antigravity/dev
   pull_request:
     branches:
       - main
