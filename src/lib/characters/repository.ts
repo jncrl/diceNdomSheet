@@ -16,8 +16,15 @@ export const saveCharacter = async (character: Character) => {
   return character;
 };
 
-/** Saves several characters all-or-nothing. */
-export const saveCharacters = (characters: Character[]) => db.characters.bulkPut(characters);
+/**
+ * Runs a read-modify-write as one IndexedDB transaction. Edits to characters then queue instead of
+ * overwriting each other, whether they come from two quick taps or from two open windows of the app.
+ * Only database calls may be awaited inside `fn`.
+ */
+export const transact = <T>(fn: () => Promise<T>) => db.transaction('rw', db.characters, fn);
+
+/** Saves several characters all-or-nothing. (bulkPut alone keeps the rows that succeed.) */
+export const saveCharacters = (characters: Character[]) => transact(() => db.characters.bulkPut(characters));
 
 export const deleteCharacter = (id: string) => db.characters.delete(id);
 

@@ -603,6 +603,35 @@ await test('syncing book data does not touch characters', async () => {
   assert.equal(await countCharacters(), before);
 });
 
+await test('edits made at the same time are all kept', async () => {
+  for (let i = 0; i < 25; i++) {
+    const c = await service.createCharacter({ name: 'Racer', ruleset: '2024' });
+    await Promise.all([
+      service.chooseBackground(c.id, { name: 'Acolyte' }),
+      service.setAbilityScores(c.id, { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 }),
+      service.setClasses(c.id, [{ class: { name: 'Wizard' }, level: 3 }])
+    ]);
+    const r = (await service.getById(c.id))!;
+    assert.equal(r.choices.background?.name, 'Acolyte');
+    assert.equal(r.choices.abilityScores.str, 15);
+    assert.equal(r.choices.classes[0]?.class.name, 'Wizard');
+  }
+});
+
+await test('saving several characters writes all of them or none', async () => {
+  const { saveCharacters, countCharacters: count } = await import('../src/lib/characters/repository');
+  const before = await count();
+  const broken = { ...model.newCharacter({ name: 'Broken' }), id: undefined } as any;
+  await assert.rejects(saveCharacters([model.newCharacter({ name: 'Fine' }), broken]));
+  assert.equal(await count(), before);
+});
+
+await test('a choice with no name is dropped instead of crashing the save', async () => {
+  const c = await service.createCharacter({ name: 'Tidy', ruleset: '2014' });
+  const saved = await service.updateCharacter(c.id, { choices: { ...c.choices, species: {} as any } });
+  assert.equal(saved.choices.species, undefined);
+});
+
 console.log(results.join('\n'));
 console.log(failed ? `\n${failed} test(s) failed` : `\nall ${results.length} tests passed`);
 process.exit(failed ? 1 : 0);

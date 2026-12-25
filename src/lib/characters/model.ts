@@ -162,7 +162,7 @@ export function withName(choice: Choice | undefined, name: string): Choice | und
 // ---- Normalising and migrating -------------------------------------------------------------
 
 const cleanChoice = (c: Choice | undefined): Choice | undefined => {
-  const name = c?.name.trim();
+  const name = typeof c?.name === 'string' ? c.name.trim() : '';
   return name ? (c?.ref ? { name, ref: c.ref } : { name }) : undefined;
 };
 const cleanChoices = (list: Choice[]) => list.map(cleanChoice).filter((c): c is Choice => !!c);
