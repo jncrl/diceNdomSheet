@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "ruleset": "2024",
+  "pack": "slice1-core-2024",
+  "entries": {
+    "classFeature|rage|xphb|barbarian|xphb|1": {
+      "coverage": "full",
+      "effects": [
+        { "t": "resource", "id": "rage", "label": "Rage", "max": "scale.rages", "recover": "long" },
+        { "t": "action", "name": "Rage", "kind": "bonus", "uses": { "resource": "rage", "cost": 1 } },
+        {
+          "t": "attack",
+          "applies": { "all": [{ "toggle": "raging" }, { "weapon": { "ranged": false } }] },
+          "damage": "scale.rage_damage",
+          "label": "Rage",
+          "note": "Strength-based melee weapon attacks while raging"
+        }
+      ]
+    },
+    "classFeature|unarmored defense|xphb|barbarian|xphb|1": {
+      "coverage": "full",
+      "effects": [
+        {
+          "t": "acFormula",
+          "label": "Unarmored Defense",
+          "base": 10,
+          "adds": ["dex", "con"],
+          "needs": { "armor": "none" }
+        }
+      ]
+    },
+    "classFeature|sneak attack|xphb|rogue|xphb|1": {
+      "coverage": "partial",
+      "effects": [
+        { "t": "note", "text": "Sneak Attack scales via scale.sneak_attack" }
+      ]
+    },
+    "feat|alert|xphb": {
+      "coverage": "partial",
+      "effects": [
+        { "t": "bonus", "stat": "initiative", "value": "prof", "label": "Alert" }
+      ]
+    },
+    "feat|defense|xphb": {
+      "coverage": "full",
+      "effects": [
+        {
+          "t": "bonus",
+          "stat": "ac",
+          "value": 1,
+          "stack": "fighting-style-defense",
+          "label": "Defense",
+          "needs": { "armor": "any" }
+        }
+      ]
+    },
+    "feat|archery|xphb": {
+      "coverage": "full",
+      "effects": [
+        {
+          "t": "attack",
+          "applies": { "weapon": { "ranged": true } },
+          "bonus": 2,
+          "label": "Archery"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "ruleset": "2014",
+  "pack": "slice1-core-2014",
+  "entries": {
+    "classFeature|rage|phb|barbarian|phb|1": {
+      "coverage": "full",
+      "effects": [
+        { "t": "resource", "id": "rage", "label": "Rage", "max": "scale.rages", "recover": "long" },
+        { "t": "action", "name": "Rage", "kind": "bonus", "uses": { "resource": "rage", "cost": 1 } },
+        {
+          "t": "attack",
+          "applies": { "all": [{ "toggle": "raging" }, { "weapon": { "ranged": false } }] },
+          "damage": "scale.rage_damage",
+          "label": "Rage",
+          "note": "Strength-based melee weapon attacks while raging"
+        }
+      ]
+    },
+    "classFeature|unarmored defense|phb|barbarian|phb|1": {
+      "coverage": "full",
+      "effects": [
+        {
+          "t": "acFormula",
+          "label": "Unarmored Defense",
+          "base": 10,
+          "adds": ["dex", "con"],
+          "needs": { "armor": "none" }
+        }
+      ]
+    },
+    "classFeature|second wind|phb|fighter|phb|1": {
+      "coverage": "partial",
+      "effects": [
+        { "t": "resource", "id": "second_wind", "label": "Second Wind", "max": 1, "recover": "short" },
+        { "t": "action", "name": "Second Wind", "kind": "bonus", "uses": { "resource": "second_wind", "cost": 1 } }
+      ]
+    },
+    "classFeature|arcane recovery|phb|wizard|phb|1": {
+      "coverage": "partial",
+      "effects": [
+        { "t": "resource", "id": "arcane_recovery", "label": "Arcane Recovery", "max": 1, "recover": "long" }
+      ]
+    },
+    "feat|alert|phb": {
+      "coverage": "partial",
+      "effects": [
+        { "t": "bonus", "stat": "initiative", "value": 5, "label": "Alert" }
+      ]
+    }
+  }
+}
