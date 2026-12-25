@@ -57,6 +57,17 @@
     </div>
   {/if}
 
+  {#if view.multiclassWarnings.length}
+    <div class="panel notice" role="status">
+      <strong>Multiclass notes:</strong>
+      <ul>
+        {#each view.multiclassWarnings as warn}
+          <li>{warn}</li>
+        {/each}
+      </ul>
+    </div>
+  {/if}
+
   <div class="panel">
     <h3>Combat</h3>
     <div class="combat-grid">
@@ -96,6 +107,11 @@
         <p class="breakdown">{partsText(view.hp.max)}</p>
       </details>
     </div>
+    {#if view.hitDice.length}
+      <p class="muted hit-dice">
+        Hit Dice: {view.hitDice.map((h) => `${h.remaining}/${h.total} ${h.die}`).join(' · ')}
+      </p>
+    {/if}
   </div>
 
   <div class="panel">
@@ -189,16 +205,35 @@
           <strong>{sc.className}</strong> ({abLabel[sc.ability]}) ·
           DC <strong>{sc.dc.value}</strong> ·
           Attack <strong>{signed(sc.attack.value)}</strong> ·
-          Cantrips {sc.cantrips.value} ·
-          Prepared {sc.prepared.value}
+          Cantrips {sc.cantripsSelected}/{sc.cantrips.value} ·
+          {sc.preparedMode === 'known' ? 'Known' : 'Prepared'} {sc.spellsPreparedOrKnown}/{sc.prepared.value}
         </p>
       {/each}
-      {#if view.spellcasting.slots.length}
+      {#if view.spellcasting.slotLevels.length}
         <p class="muted">
           Slots (caster lv {view.spellcasting.casterLevel}):
-          {view.spellcasting.slots.map((n, i) => `L${i + 1}: ${n}`).join(' · ')}
+          {view.spellcasting.slotLevels.map((s) => `L${s.level}: ${s.remaining}/${s.max}`).join(' · ')}
         </p>
       {/if}
+      {#if view.spellcasting.pactSlots}
+        <p class="muted">
+          Pact Magic: {view.spellcasting.pactSlots.remaining}/{view.spellcasting.pactSlots.slots} (L{view.spellcasting.pactSlots.level})
+        </p>
+      {/if}
+    </div>
+  {/if}
+
+  {#if view.pendingChoices.length}
+    <div class="panel">
+      <h3>Pending Choices</h3>
+      <ul class="compact-list">
+        {#each view.pendingChoices as ch}
+          <li class="row-between">
+            <span>{ch.label}</span>
+            <span class="badge">{ch.kind}</span>
+          </li>
+        {/each}
+      </ul>
     </div>
   {/if}
 
@@ -313,6 +348,9 @@
   .spell-row {
     margin: 4px 0;
     font-size: 0.9rem;
+  }
+  .hit-dice {
+    margin-top: 8px;
   }
   @media (min-width: 640px) {
     .combat-grid { grid-template-columns: repeat(4, 1fr); }
