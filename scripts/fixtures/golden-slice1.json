@@ -1,0 +1,373 @@
+{
+  "description": "Slice 1 golden character cases from docs/ENGINE-DESIGN.md section 13. No book text.",
+  "content": {
+    "sources": {
+      "species|human|xphb": {
+        "id": "species|human|xphb",
+        "label": "Human",
+        "kind": "species",
+        "effects": [{ "t": "grant", "kind": "speed", "key": "walk", "value": 30 }]
+      },
+      "species|human|phb": {
+        "id": "species|human|phb",
+        "label": "Human",
+        "kind": "species",
+        "effects": [{ "t": "grant", "kind": "speed", "key": "walk", "value": 30 }]
+      },
+      "feat|defense|xphb": {
+        "id": "feat|defense|xphb",
+        "label": "Defense",
+        "kind": "feat",
+        "effects": [
+          {
+            "t": "bonus",
+            "stat": "ac",
+            "value": 1,
+            "stack": "fighting-style-defense",
+            "label": "Defense",
+            "needs": { "armor": "any" }
+          }
+        ]
+      },
+      "feat|alert|xphb": {
+        "id": "feat|alert|xphb",
+        "label": "Alert",
+        "kind": "feat",
+        "effects": [{ "t": "bonus", "stat": "initiative", "value": "prof", "label": "Alert" }]
+      },
+      "feat|archery|xphb": {
+        "id": "feat|archery|xphb",
+        "label": "Archery",
+        "kind": "feat",
+        "effects": [
+          {
+            "t": "attack",
+            "applies": { "weapon": { "ranged": true } },
+            "bonus": 2,
+            "label": "Archery"
+          }
+        ]
+      },
+      "classfeature|unarmored defense|phb|barbarian|phb|1": {
+        "id": "classfeature|unarmored defense|phb|barbarian|phb|1",
+        "label": "Unarmored Defense",
+        "kind": "class",
+        "effects": [
+          {
+            "t": "acFormula",
+            "label": "Unarmored Defense",
+            "base": 10,
+            "adds": ["dex", "con"],
+            "needs": { "armor": "none" }
+          }
+        ]
+      },
+      "classfeature|rage|phb|barbarian|phb|1": {
+        "id": "classfeature|rage|phb|barbarian|phb|1",
+        "label": "Rage",
+        "kind": "class",
+        "effects": [
+          { "t": "resource", "id": "rage", "label": "Rage", "max": "scale.rages", "recover": "long" },
+          { "t": "action", "name": "Rage", "kind": "bonus", "uses": { "resource": "rage", "cost": 1 } },
+          {
+            "t": "attack",
+            "applies": { "all": [{ "toggle": "raging" }, { "weapon": { "ranged": false } }] },
+            "damage": "scale.rage_damage",
+            "label": "Rage",
+            "note": "Melee STR weapon attack while raging"
+          }
+        ]
+      },
+      "classfeature|sneak attack|xphb|rogue|xphb|1": {
+        "id": "classfeature|sneak attack|xphb|rogue|xphb|1",
+        "label": "Sneak Attack",
+        "kind": "class",
+        "effects": [
+          { "t": "note", "text": "Sneak Attack damage equals scale.sneak_attack" }
+        ]
+      }
+    },
+    "classes": {
+      "class|fighter|xphb": {
+        "ref": "class|fighter|xphb",
+        "name": "Fighter",
+        "ruleset": "2024",
+        "hd": 10,
+        "saves": ["str", "con"],
+        "armorProficiencies": ["light", "medium", "heavy", "shield"],
+        "weaponProficiencies": ["simple", "martial"],
+        "toolProficiencies": [],
+        "casterProgression": "none",
+        "scaleTables": {},
+        "features": []
+      },
+      "class|wizard|phb": {
+        "ref": "class|wizard|phb",
+        "name": "Wizard",
+        "ruleset": "2014",
+        "hd": 6,
+        "saves": ["int", "wis"],
+        "armorProficiencies": [],
+        "weaponProficiencies": ["dagger", "dart", "sling", "quarterstaff", "light crossbow"],
+        "toolProficiencies": [],
+        "casterProgression": "full",
+        "spellcastingAbility": "int",
+        "cantripsKnown": [3, 3, 3, 4, 4],
+        "preparedFormula": "max(1, level + mod.int)",
+        "rowsSpellProgression": [
+          [2],
+          [3],
+          [4, 2],
+          [4, 3],
+          [4, 3, 2]
+        ],
+        "scaleTables": {},
+        "features": []
+      },
+      "class|cleric|phb": {
+        "ref": "class|cleric|phb",
+        "name": "Cleric",
+        "ruleset": "2014",
+        "hd": 8,
+        "saves": ["wis", "cha"],
+        "armorProficiencies": ["light", "medium", "shield"],
+        "weaponProficiencies": ["simple"],
+        "toolProficiencies": [],
+        "casterProgression": "full",
+        "spellcastingAbility": "wis",
+        "cantripsKnown": [3, 3, 3, 4, 4],
+        "preparedFormula": "max(1, level + mod.wis)",
+        "rowsSpellProgression": [
+          [2],
+          [3],
+          [4, 2],
+          [4, 3],
+          [4, 3, 2]
+        ],
+        "scaleTables": {},
+        "features": []
+      },
+      "class|barbarian|phb": {
+        "ref": "class|barbarian|phb",
+        "name": "Barbarian",
+        "ruleset": "2014",
+        "hd": 12,
+        "saves": ["str", "con"],
+        "armorProficiencies": ["light", "medium", "shield"],
+        "weaponProficiencies": ["simple", "martial"],
+        "toolProficiencies": [],
+        "casterProgression": "none",
+        "scaleTables": {
+          "rages": { "1": 2, "2": 2, "3": 3, "4": 3, "5": 3 },
+          "rage_damage": { "1": 2, "2": 2, "3": 2, "4": 2, "5": 2 }
+        },
+        "features": [
+          { "ref": "classfeature|unarmored defense|phb|barbarian|phb|1", "name": "Unarmored Defense", "level": 1 },
+          { "ref": "classfeature|rage|phb|barbarian|phb|1", "name": "Rage", "level": 1 }
+        ]
+      },
+      "class|rogue|xphb": {
+        "ref": "class|rogue|xphb",
+        "name": "Rogue",
+        "ruleset": "2024",
+        "hd": 8,
+        "saves": ["dex", "int"],
+        "armorProficiencies": ["light"],
+        "weaponProficiencies": ["simple", "martial"],
+        "toolProficiencies": ["thieves' tools"],
+        "casterProgression": "none",
+        "scaleTables": {
+          "sneak_attack": { "1": "1d6", "2": "1d6", "3": "2d6", "4": "2d6", "5": "3d6" }
+        },
+        "features": [
+          { "ref": "classfeature|sneak attack|xphb|rogue|xphb|1", "name": "Sneak Attack", "level": 1 }
+        ]
+      }
+    },
+    "items": {
+      "baseitem|chain mail|xphb": {
+        "kind": "armor",
+        "ref": "baseitem|chain mail|xphb",
+        "name": "Chain Mail",
+        "armorType": "heavy",
+        "baseAc": 16,
+        "stealthDisadvantage": true,
+        "minStr": 13
+      },
+      "baseitem|shield|xphb": {
+        "kind": "armor",
+        "ref": "baseitem|shield|xphb",
+        "name": "Shield",
+        "armorType": "shield",
+        "baseAc": 2
+      },
+      "baseitem|longsword|xphb": {
+        "kind": "weapon",
+        "ref": "baseitem|longsword|xphb",
+        "name": "Longsword",
+        "damage": "1d8",
+        "damageType": "S",
+        "versatile": "1d10",
+        "category": "martial",
+        "ranged": false,
+        "properties": ["v"]
+      },
+      "baseitem|longbow|xphb": {
+        "kind": "weapon",
+        "ref": "baseitem|longbow|xphb",
+        "name": "Longbow",
+        "damage": "1d8",
+        "damageType": "P",
+        "category": "martial",
+        "ranged": true,
+        "properties": ["a", "h", "2h"]
+      },
+      "baseitem|greataxe|phb": {
+        "kind": "weapon",
+        "ref": "baseitem|greataxe|phb",
+        "name": "Greataxe",
+        "damage": "1d12",
+        "damageType": "S",
+        "category": "martial",
+        "ranged": false,
+        "properties": ["h", "2h"]
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "Fighter 1 (2024): chain mail, shield, Defense",
+      "character": {
+        "id": "golden-fighter-1-2024",
+        "details": { "name": "Alden", "ruleset": "2024" },
+        "build": {
+          "species": { "name": "Human", "ref": "species|human|xphb" },
+          "classes": [{ "class": { "name": "Fighter", "ref": "class|fighter|xphb" }, "level": 1 }],
+          "baseScores": { "str": 16, "dex": 12, "con": 14, "int": 10, "wis": 10, "cha": 10 },
+          "asiChoices": [],
+          "feats": [{ "feat": { "name": "Defense", "ref": "feat|defense|xphb" }, "from": "class", "level": 1 }],
+          "skills": [{ "key": "athletics", "rank": "proficient", "from": "class" }],
+          "equipment": [
+            { "item": "baseitem|chain mail|xphb", "name": "Chain Mail", "quantity": 1, "equipped": true },
+            { "item": "baseitem|shield|xphb", "name": "Shield", "quantity": 1, "equipped": true },
+            { "item": "baseitem|longsword|xphb", "name": "Longsword", "quantity": 1, "equipped": true }
+          ]
+        },
+        "state": { "hp": { "current": 12, "temp": 0 }, "toggles": {}, "conditions": [], "resourcesUsed": {} },
+        "overrides": {}
+      },
+      "expect": {
+        "prof": 2,
+        "saves": { "str": 5, "con": 4 },
+        "initiative": 1,
+        "ac": 19,
+        "hpMax": 12,
+        "speedWalk": 30,
+        "skillAthletics": 5
+      }
+    },
+    {
+      "name": "Wizard 5 (2014): spellcasting and average HP",
+      "character": {
+        "id": "golden-wizard-5-2014",
+        "details": { "name": "Lyra", "ruleset": "2014" },
+        "build": {
+          "species": { "name": "Human", "ref": "species|human|phb" },
+          "classes": [{ "class": { "name": "Wizard", "ref": "class|wizard|phb" }, "level": 5 }],
+          "baseScores": { "str": 8, "dex": 12, "con": 14, "int": 16, "wis": 10, "cha": 10 },
+          "asiChoices": [],
+          "feats": [],
+          "skills": [{ "key": "arcana", "rank": "proficient", "from": "class" }],
+          "equipment": []
+        },
+        "state": { "hp": { "current": 32, "temp": 0 }, "toggles": {}, "conditions": [], "resourcesUsed": {} },
+        "overrides": {}
+      },
+      "expect": {
+        "prof": 3,
+        "hpMax": 32,
+        "spellDc": 14,
+        "spellAttack": 6,
+        "cantrips": 4,
+        "prepared": 8,
+        "slots": [4, 3, 2],
+        "casterLevel": 5
+      }
+    },
+    {
+      "name": "Wizard 3 / Cleric 2 (2014 multiclass): combined slots",
+      "character": {
+        "id": "golden-wiz3-clr2-2014",
+        "details": { "name": "Talen", "ruleset": "2014" },
+        "build": {
+          "species": { "name": "Human", "ref": "species|human|phb" },
+          "classes": [
+            { "class": { "name": "Wizard", "ref": "class|wizard|phb" }, "level": 3 },
+            { "class": { "name": "Cleric", "ref": "class|cleric|phb" }, "level": 2 }
+          ],
+          "baseScores": { "str": 10, "dex": 12, "con": 14, "int": 16, "wis": 14, "cha": 10 },
+          "asiChoices": [],
+          "feats": [],
+          "skills": [],
+          "equipment": []
+        },
+        "state": { "hp": { "current": 28, "temp": 0 }, "toggles": {}, "conditions": [], "resourcesUsed": {} },
+        "overrides": {}
+      },
+      "expect": {
+        "prof": 3,
+        "casterLevel": 5,
+        "slots": [4, 3, 2]
+      }
+    },
+    {
+      "name": "Barbarian 3 (2014): unarmored defense and Rage",
+      "character": {
+        "id": "golden-barb-3-2014",
+        "details": { "name": "Korg", "ruleset": "2014" },
+        "build": {
+          "species": { "name": "Human", "ref": "species|human|phb" },
+          "classes": [{ "class": { "name": "Barbarian", "ref": "class|barbarian|phb" }, "level": 3 }],
+          "baseScores": { "str": 16, "dex": 14, "con": 16, "int": 8, "wis": 10, "cha": 10 },
+          "asiChoices": [],
+          "feats": [],
+          "skills": [],
+          "equipment": [
+            { "item": "baseitem|greataxe|phb", "name": "Greataxe", "quantity": 1, "equipped": true }
+          ]
+        },
+        "state": { "hp": { "current": 35, "temp": 0 }, "toggles": { "raging": true }, "conditions": [], "resourcesUsed": {} },
+        "overrides": {}
+      },
+      "expect": {
+        "prof": 2,
+        "ac": 15,
+        "rageDamage": 2,
+        "rages": 3
+      }
+    },
+    {
+      "name": "Rogue 5 (2024): Sneak Attack 3d6 from scale table",
+      "character": {
+        "id": "golden-rogue-5-2024",
+        "details": { "name": "Vex", "ruleset": "2024" },
+        "build": {
+          "species": { "name": "Human", "ref": "species|human|xphb" },
+          "classes": [{ "class": { "name": "Rogue", "ref": "class|rogue|xphb" }, "level": 5 }],
+          "baseScores": { "str": 10, "dex": 16, "con": 12, "int": 12, "wis": 12, "cha": 14 },
+          "asiChoices": [],
+          "feats": [],
+          "skills": [{ "key": "stealth", "rank": "expertise", "from": "class" }],
+          "equipment": []
+        },
+        "state": { "hp": { "current": 33, "temp": 0 }, "toggles": {}, "conditions": [], "resourcesUsed": {} },
+        "overrides": {}
+      },
+      "expect": {
+        "prof": 3,
+        "sneakAttack": "3d6",
+        "skillStealth": 9
+      }
+    }
+  ]
+}
