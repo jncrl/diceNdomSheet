@@ -81,6 +81,8 @@ export interface Character {
     spells: Choice[];
   };
   equipment: EquipmentItem[];
+  state?: CharacterStateV3;
+  overrides?: Record<string, { value: number | string; note?: string }>;
   progression: {
     history: LevelRecord[];
   };
@@ -466,8 +468,8 @@ export function migrateV2ToV3(c: Character): CharacterV3 {
       equipment: c.equipment.map((e) => ({ ...e })),
       enabledSources: coreSources
     },
-    state: defaultCharacterState(),
-    overrides: {},
+    state: c.state ? { ...defaultCharacterState(), ...c.state } : defaultCharacterState(),
+    overrides: c.overrides ? { ...c.overrides } : {},
     progression: { history: [...c.progression.history] }
   };
 }

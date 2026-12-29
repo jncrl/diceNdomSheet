@@ -6,7 +6,7 @@ import * as repo from './repository';
 
 export class CharacterError extends Error {}
 
-export type CharacterPatch = Partial<Pick<Character, 'details' | 'choices' | 'equipment' | 'progression'>>;
+export type CharacterPatch = Partial<Pick<Character, 'details' | 'choices' | 'equipment' | 'state' | 'overrides' | 'progression'>>;
 
 function assertValid(character: Character) {
   const errors = validateCharacter(character);

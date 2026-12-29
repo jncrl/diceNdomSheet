@@ -112,6 +112,29 @@ test('validateCharacterV3 rejects malformed records', () => {
   assert.ok(validateCharacterV3({ id: 'x', schemaVersion: 4 }).length > 0);
 });
 
+test('migrateV2ToV3 preserves play state and overrides when present on a v2 character', () => {
+  const v2 = newCharacter({ name: 'Played Hero', ruleset: '2024', id: 'p-1' });
+  v2.state = {
+    hp: { current: 8, temp: 3 },
+    hitDiceUsed: { d10: 1 },
+    slotsUsed: { 1: 2 },
+    pactSlotsUsed: 0,
+    resourcesUsed: { rage: 1 },
+    toggles: { raging: true },
+    conditions: ['Prone'],
+    deathSaves: { successes: 1, failures: 0 },
+    exhaustion: 1,
+    inspiration: true,
+    currency: { cp: 0, sp: 5, ep: 0, gp: 20, pp: 0 }
+  };
+  v2.overrides = { ac: { value: 21, note: 'Cover' } };
+  const v3 = migrateV2ToV3(v2);
+  assert.deepEqual(v3.state.hp, { current: 8, temp: 3 });
+  assert.equal(v3.state.toggles.raging, true);
+  assert.equal(v3.state.inspiration, true);
+  assert.deepEqual(v3.overrides, { ac: { value: 21, note: 'Cover' } });
+});
+
 console.log(results.join('\n'));
 console.log(failed ? `\n${failed} test(s) failed` : `\nall ${results.length} tests passed`);
 process.exit(failed ? 1 : 0);
