@@ -1,359 +1,234 @@
 <script lang="ts">
-  import { ABILITIES, type DerivedStat, type SheetView } from '../engine/types';
+  import type { EquipmentItem } from '../characters/model';
+  import type { SheetView } from '../engine/types';
+  import type { CurrencyKey, PlayState } from './actions';
+  import { areasToCss, getBuiltinLayouts, getLayoutPreset, tierColumnCount } from './layouts';
+  import AbilitiesPanel from './panels/AbilitiesPanel.svelte';
+  import AttacksPanel from './panels/AttacksPanel.svelte';
+  import CombatPanel from './panels/CombatPanel.svelte';
+  import EquipmentPanel from './panels/EquipmentPanel.svelte';
+  import FeaturesPanel from './panels/FeaturesPanel.svelte';
+  import IdentityPanel from './panels/IdentityPanel.svelte';
+  import NotesPanel from './panels/NotesPanel.svelte';
+  import ProficienciesPanel from './panels/ProficienciesPanel.svelte';
+  import SavesPanel from './panels/SavesPanel.svelte';
+  import SkillsPanel from './panels/SkillsPanel.svelte';
+  import SpellcastingPanel from './panels/SpellcastingPanel.svelte';
 
-  let { view }: { view: SheetView } = $props();
+  let {
+    view,
+    playState,
+    equipment = [],
+    notes = '',
+    layoutId = 'classic',
+    onSelectLayout,
+    onHpDelta,
+    onTempHp,
+    onSlotUsed,
+    onPactSlotsUsed,
+    onResourceUsed,
+    onToggle,
+    onToggleCondition,
+    onDeathSave,
+    onExhaustion,
+    onToggleInspiration,
+    onCurrencyChange,
+    onShortRest,
+    onLongRest,
+    onOverride,
+    onClearOverride
+  }: {
+    view: SheetView;
+    playState?: PlayState;
+    equipment?: EquipmentItem[];
+    notes?: string;
+    layoutId?: string;
+    onSelectLayout?: (id: string) => void;
+    onHpDelta?: (delta: number) => void;
+    onTempHp?: (temp: number) => void;
+    onSlotUsed?: (level: number, used: number, max: number) => void;
+    onPactSlotsUsed?: (used: number, max: number) => void;
+    onResourceUsed?: (id: string, used: number, max: number) => void;
+    onToggle?: (key: string, on: boolean) => void;
+    onToggleCondition?: (condition: string) => void;
+    onDeathSave?: (kind: 'successes' | 'failures', count: number) => void;
+    onExhaustion?: (level: number) => void;
+    onToggleInspiration?: () => void;
+    onCurrencyChange?: (coin: CurrencyKey, value: number) => void;
+    onShortRest?: () => void;
+    onLongRest?: () => void;
+    onOverride?: (key: string, value: number | string, note?: string) => void;
+    onClearOverride?: (key: string) => void;
+  } = $props();
 
-  const signed = (n: number | string) =>
-    typeof n === 'number' ? (n > 0 ? `+${n}` : String(n)) : n;
+  const layouts = getBuiltinLayouts();
+  const preset = $derived(getLayoutPreset(layoutId));
 
-  const formatDelta = (d: number | string) =>
-    typeof d === 'number' ? (d >= 0 ? `+${d}` : String(d)) : d;
-
-  const abLabel: Record<string, string> = {
-    str: 'STR',
-    dex: 'DEX',
-    con: 'CON',
-    int: 'INT',
-    wis: 'WIS',
-    cha: 'CHA'
-  };
-
-  function partsText(stat: DerivedStat<number | string>): string {
-    return stat.parts.map((p) => `${p.label} ${formatDelta(p.delta)}`).join(' · ');
-  }
-
-  const scaleEntries = $derived(
-    Object.entries(view.scales).filter(([k]) => !k.includes('.'))
+  const gridStyle = $derived(
+    [
+      `--areas-narrow: ${areasToCss(preset.tiers.narrow)}`,
+      `--cols-narrow: ${tierColumnCount(preset.tiers.narrow)}`,
+      `--areas-medium: ${areasToCss(preset.tiers.medium)}`,
+      `--cols-medium: ${tierColumnCount(preset.tiers.medium)}`,
+      `--areas-wide: ${areasToCss(preset.tiers.wide)}`,
+      `--cols-wide: ${tierColumnCount(preset.tiers.wide)}`
+    ].join('; ')
   );
-  const skillList = $derived(Object.values(view.skills));
 </script>
 
-<section class="sheet-view" aria-label="Derived character sheet">
-  <header class="panel">
-    <div class="row-between">
-      <div>
-        <h2>{view.name || 'Unnamed character'}</h2>
-        <p class="muted">{view.classesLabel} · {view.ruleset} rules</p>
-      </div>
-      <details class="stat-pill">
-        <summary>
-          <span class="label">Prof</span>
-          <strong>{signed(view.prof.value)}</strong>
-          {#if view.prof.overridden}<span class="badge">Overridden</span>{/if}
-        </summary>
-        <p class="breakdown">{partsText(view.prof)}</p>
-      </details>
-    </div>
-  </header>
-
+<div class="sheet-root" style={gridStyle} aria-label="Character sheet">
   {#if view.errors.length}
-    <div class="panel notice" role="alert">
+    <div class="sheet-notice" role="alert">
       <strong>Calculation notes:</strong>
       <ul>
-        {#each view.errors as err}
-          <li>{err}</li>
-        {/each}
+        {#each view.errors as err}<li>{err}</li>{/each}
       </ul>
     </div>
   {/if}
 
   {#if view.multiclassWarnings.length}
-    <div class="panel notice" role="status">
+    <div class="sheet-notice" role="status">
       <strong>Multiclass notes:</strong>
       <ul>
-        {#each view.multiclassWarnings as warn}
-          <li>{warn}</li>
-        {/each}
+        {#each view.multiclassWarnings as warn}<li>{warn}</li>{/each}
       </ul>
     </div>
   {/if}
 
-  <div class="panel">
-    <h3>Combat</h3>
-    <div class="combat-grid">
-      <details class="stat-box">
-        <summary>
-          <span class="label">AC</span>
-          <strong class="big">{view.ac.value}</strong>
-          {#if view.ac.overridden}<span class="badge">Overridden</span>{/if}
-        </summary>
-        <p class="breakdown">{partsText(view.ac)}</p>
-      </details>
-
-      <details class="stat-box">
-        <summary>
-          <span class="label">Init</span>
-          <strong class="big">{signed(view.initiative.value)}</strong>
-          {#if view.initiative.overridden}<span class="badge">Overridden</span>{/if}
-        </summary>
-        <p class="breakdown">{partsText(view.initiative)}</p>
-      </details>
-
-      <details class="stat-box">
-        <summary>
-          <span class="label">Speed</span>
-          <strong class="big">{view.speed.walk.value} ft</strong>
-          {#if view.speed.walk.overridden}<span class="badge">Overridden</span>{/if}
-        </summary>
-        <p class="breakdown">{partsText(view.speed.walk)}</p>
-      </details>
-
-      <details class="stat-box">
-        <summary>
-          <span class="label">HP Max</span>
-          <strong class="big">{view.hp.max.value}</strong>
-          {#if view.hp.max.overridden}<span class="badge">Overridden</span>{/if}
-        </summary>
-        <p class="breakdown">{partsText(view.hp.max)}</p>
-      </details>
+  <div class="sheet-grid">
+    <div class="area-id">
+      <IdentityPanel
+        {view}
+        inspiration={playState?.inspiration ?? false}
+        layoutId={preset.id}
+        {layouts}
+        {onToggleInspiration}
+        {onSelectLayout}
+        {onOverride}
+        {onClearOverride}
+      />
     </div>
-    {#if view.hitDice.length}
-      <p class="muted hit-dice">
-        Hit Dice: {view.hitDice.map((h) => `${h.remaining}/${h.total} ${h.die}`).join(' · ')}
-      </p>
-    {/if}
+
+    <div class="area-combat" class:sticky-narrow={preset.tiers.narrow.sticky === 'combat'}>
+      <CombatPanel
+        {view}
+        {playState}
+        {onHpDelta}
+        {onTempHp}
+        {onToggleCondition}
+        {onDeathSave}
+        {onExhaustion}
+        {onShortRest}
+        {onLongRest}
+        {onOverride}
+        {onClearOverride}
+      />
+    </div>
+
+    <div class="area-abil"><AbilitiesPanel {view} {onOverride} {onClearOverride} /></div>
+    <div class="area-saves"><SavesPanel {view} {onOverride} {onClearOverride} /></div>
+    <div class="area-skills"><SkillsPanel {view} {onOverride} {onClearOverride} /></div>
+    <div class="area-attacks"><AttacksPanel {view} /></div>
+    <div class="area-spells">
+      <SpellcastingPanel {view} {onSlotUsed} {onPactSlotsUsed} {onOverride} {onClearOverride} />
+    </div>
+    <div class="area-feat">
+      <FeaturesPanel {view} toggles={playState?.toggles ?? {}} {onResourceUsed} {onToggle} />
+    </div>
+    <div class="area-equip">
+      <EquipmentPanel {equipment} currency={playState?.currency} {onCurrencyChange} />
+    </div>
+    <div class="area-prof"><ProficienciesPanel {view} /></div>
+    <div class="area-notes"><NotesPanel {notes} /></div>
   </div>
-
-  <div class="panel">
-    <h3>Abilities</h3>
-    <div class="abil-grid">
-      {#each ABILITIES as ab}
-        {@const pair = view.abilities[ab]}
-        <details class="stat-box">
-          <summary>
-            <span class="label">{abLabel[ab]}</span>
-            <strong class="big">{signed(pair.mod.value)}</strong>
-            <span class="sub">Score {pair.score.value}</span>
-            {#if pair.score.overridden || pair.mod.overridden}<span class="badge">Overridden</span>{/if}
-          </summary>
-          <p class="breakdown">Score: {partsText(pair.score)}</p>
-        </details>
-      {/each}
-    </div>
-  </div>
-
-  <div class="panel">
-    <h3>Saving Throws</h3>
-    <ul class="compact-list">
-      {#each ABILITIES as ab}
-        {@const s = view.saves[ab]}
-        <li>
-          <details>
-            <summary class="row-between">
-              <span>{abLabel[ab]}{#if s.overridden} <span class="badge">Overridden</span>{/if}</span>
-              <strong>{signed(s.value)}</strong>
-            </summary>
-            <p class="breakdown">{partsText(s)}</p>
-          </details>
-        </li>
-      {/each}
-    </ul>
-  </div>
-
-  <div class="panel">
-    <div class="row-between">
-      <h3>Skills</h3>
-      <span class="muted">Passive Perception {view.passivePerception.value}</span>
-    </div>
-    <ul class="compact-list">
-      {#each skillList as sk}
-        <li>
-          <details>
-            <summary class="row-between">
-              <span>
-                {sk.label}
-                <small class="muted">({abLabel[sk.ability]})</small>
-                {#if sk.rank === 'expertise'}<span class="badge">Exp</span>
-                {:else if sk.rank === 'proficient'}<span class="badge">Prof</span>
-                {:else if sk.rank === 'half'}<span class="badge">Half</span>{/if}
-                {#if sk.stat.overridden}<span class="badge">Overridden</span>{/if}
-              </span>
-              <strong>{signed(sk.stat.value)}</strong>
-            </summary>
-            <p class="breakdown">{partsText(sk.stat)}</p>
-          </details>
-        </li>
-      {/each}
-    </ul>
-  </div>
-
-  {#if view.attacks.length}
-    <div class="panel">
-      <h3>Attacks</h3>
-      <ul class="compact-list">
-        {#each view.attacks as atk}
-          <li>
-            <details>
-              <summary class="row-between">
-                <span>{atk.name}</span>
-                <strong>{signed(atk.toHit.value)} · {atk.damage}{atk.damageBonus.value ? signed(atk.damageBonus.value) : ''}</strong>
-              </summary>
-              <p class="breakdown">To hit: {partsText(atk.toHit)} | Damage: {partsText(atk.damageBonus)}</p>
-              {#if atk.notes.length}<p class="muted">{atk.notes.join(' ')}</p>{/if}
-            </details>
-          </li>
-        {/each}
-      </ul>
-    </div>
-  {/if}
-
-  {#if view.spellcasting.byClass.length}
-    <div class="panel">
-      <h3>Spellcasting</h3>
-      {#each view.spellcasting.byClass as sc}
-        <p class="spell-row">
-          <strong>{sc.className}</strong> ({abLabel[sc.ability]}) ·
-          DC <strong>{sc.dc.value}</strong> ·
-          Attack <strong>{signed(sc.attack.value)}</strong> ·
-          Cantrips {sc.cantripsSelected}/{sc.cantrips.value} ·
-          {sc.preparedMode === 'known' ? 'Known' : 'Prepared'} {sc.spellsPreparedOrKnown}/{sc.prepared.value}
-        </p>
-      {/each}
-      {#if view.spellcasting.slotLevels.length}
-        <p class="muted">
-          Slots (caster lv {view.spellcasting.casterLevel}):
-          {view.spellcasting.slotLevels.map((s) => `L${s.level}: ${s.remaining}/${s.max}`).join(' · ')}
-        </p>
-      {/if}
-      {#if view.spellcasting.pactSlots}
-        <p class="muted">
-          Pact Magic: {view.spellcasting.pactSlots.remaining}/{view.spellcasting.pactSlots.slots} (L{view.spellcasting.pactSlots.level})
-        </p>
-      {/if}
-    </div>
-  {/if}
-
-  {#if view.pendingChoices.length}
-    <div class="panel">
-      <h3>Pending Choices</h3>
-      <ul class="compact-list">
-        {#each view.pendingChoices as ch}
-          <li class="row-between">
-            <span>{ch.label}</span>
-            <span class="badge">{ch.kind}</span>
-          </li>
-        {/each}
-      </ul>
-    </div>
-  {/if}
-
-  {#if view.resources.length || scaleEntries.length}
-    <div class="panel">
-      <h3>Resources &amp; Scaling</h3>
-      <ul class="compact-list">
-        {#each view.resources as r}
-          <li class="row-between">
-            <span>{r.label} <small class="muted">({r.recover})</small></span>
-            <strong>{Math.max(0, r.max.value - r.used)} / {r.max.value}</strong>
-          </li>
-        {/each}
-        {#each scaleEntries as [k, v]}
-          <li class="row-between">
-            <span>{k.replace(/_/g, ' ')}</span>
-            <strong>{v}</strong>
-          </li>
-        {/each}
-      </ul>
-    </div>
-  {/if}
-</section>
+</div>
 
 <style>
-  .sheet-view {
-    display: grid;
-    gap: var(--space-3, 12px);
+  .sheet-root {
+    container-type: inline-size;
+    container-name: sheet;
+    color: var(--sheet-ink, inherit);
     margin-bottom: var(--space-4, 16px);
   }
-  .panel {
-    border: 1px solid var(--color-border, #c8c2b4);
-    border-radius: 6px;
-    padding: 12px;
-    background: var(--color-surface, transparent);
-  }
-  .notice {
-    border-color: var(--color-danger, #b3432d);
-  }
-  h2, h3 {
-    margin: 0 0 6px;
-    font-size: 1rem;
-  }
-  h2 { font-size: 1.15rem; }
-  .muted {
-    color: var(--color-text-muted, #666);
-    margin: 0;
+  .sheet-notice {
+    border: 1px solid var(--sheet-accent, #b3432d);
+    border-radius: var(--sheet-radius, 6px);
+    padding: 10px 12px;
+    margin-bottom: 10px;
     font-size: 0.85rem;
   }
-  .row-between {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-  }
-  .combat-grid {
+  .sheet-notice ul { margin: 4px 0 0; padding-left: 18px; }
+
+  .sheet-grid {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 8px;
+    gap: var(--space-3, 12px);
+    grid-template-columns: repeat(var(--cols-narrow), minmax(0, 1fr));
+    grid-template-areas: var(--areas-narrow);
+    align-items: start;
   }
-  .abil-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
+
+  .area-id { grid-area: id; }
+  .area-combat { grid-area: combat; }
+  .area-abil { grid-area: abil; }
+  .area-saves { grid-area: saves; }
+  .area-skills { grid-area: skills; }
+  .area-attacks { grid-area: attacks; }
+  .area-spells { grid-area: spells; }
+  .area-feat { grid-area: feat; }
+  .area-equip { grid-area: equip; }
+  .area-prof { grid-area: prof; }
+  .area-notes { grid-area: notes; }
+
+  .sheet-grid :global(.sheet-panel) {
+    border: 1px solid var(--sheet-line, var(--color-border, #c8c2b4));
+    border-radius: var(--sheet-radius, 6px);
+    padding: 12px;
+    background: var(--sheet-paper, var(--color-surface, #fff));
   }
-  .stat-box, .stat-pill {
-    border: 1px solid var(--color-border, #c8c2b4);
-    border-radius: 4px;
-    padding: 6px 8px;
-  }
-  summary {
-    cursor: pointer;
-    min-height: 44px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    list-style: none;
-  }
-  summary.row-between {
-    flex-direction: row;
-    min-height: 44px;
-  }
-  .label {
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    color: var(--color-text-muted, #666);
-  }
-  .big { font-size: 1.25rem; }
-  .sub { font-size: 0.75rem; color: var(--color-text-muted, #666); }
-  .badge {
-    display: inline-block;
-    font-size: 0.7rem;
-    border: 1px solid currentColor;
-    border-radius: 3px;
-    padding: 0 4px;
-    margin-left: 4px;
-    vertical-align: middle;
-  }
-  .breakdown {
-    margin: 4px 0 0;
-    font-size: 0.8rem;
-    color: var(--color-text-muted, #666);
-  }
-  .compact-list {
+  .sheet-grid :global(.sheet-list) {
     list-style: none;
     margin: 0;
     padding: 0;
   }
-  .compact-list li + li {
-    border-top: 1px solid var(--color-border, #e0dad0);
+  .sheet-grid :global(.sheet-list li + li) {
+    border-top: 1px solid var(--sheet-line, #e0dad0);
   }
-  .spell-row {
-    margin: 4px 0;
-    font-size: 0.9rem;
+
+  @container sheet (max-width: 639px) {
+    .sticky-narrow {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+    }
   }
-  .hit-dice {
-    margin-top: 8px;
+
+  @container sheet (min-width: 640px) {
+    .sheet-grid {
+      grid-template-columns: repeat(var(--cols-medium), minmax(0, 1fr));
+      grid-template-areas: var(--areas-medium);
+    }
   }
-  @media (min-width: 640px) {
-    .combat-grid { grid-template-columns: repeat(4, 1fr); }
-    .abil-grid { grid-template-columns: repeat(6, 1fr); }
+
+  @container sheet (min-width: 960px) {
+    .sheet-grid {
+      grid-template-columns: repeat(var(--cols-wide), minmax(0, 1fr));
+      grid-template-areas: var(--areas-wide);
+    }
+  }
+
+  @media print {
+    .sheet-root {
+      --sheet-paper: #ffffff;
+      --sheet-ink: #111111;
+      --sheet-line: #888888;
+      --sheet-muted: #444444;
+      color: #111111;
+    }
+    .sheet-grid {
+      grid-template-columns: repeat(var(--cols-wide), minmax(0, 1fr));
+      grid-template-areas: var(--areas-wide);
+      gap: 8px;
+    }
+    .sticky-narrow { position: static; }
   }
 </style>

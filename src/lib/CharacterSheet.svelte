@@ -3,10 +3,29 @@
   import { characterFileName } from './characters/backup';
   import { navigate } from './app/navigation';
   import { guideRoute } from './characters/steps';
-  import { ABILITIES, abilityBonusTotals, abilityModifier, migrateV2ToV3, withName, type Character } from './characters/model';
+  import { ABILITIES, abilityBonusTotals, abilityModifier, defaultCharacterState, migrateV2ToV3, withName, type Character } from './characters/model';
   import { loadEngineContent } from './book/content';
   import { derive } from './engine/derive';
   import type { EngineContent } from './engine/types';
+  import {
+    adjustHp,
+    applyLongRest,
+    applyShortRest,
+    clearStatOverride,
+    setCurrency,
+    setDeathSave,
+    setExhaustion,
+    setPactSlotsUsed,
+    setResourceUsed,
+    setSlotUsed,
+    setStatOverride,
+    setTempHp,
+    setToggle,
+    toggleCondition,
+    toggleInspiration,
+    type CurrencyKey,
+    type PlayState
+  } from './sheet/actions';
   import SheetView from './sheet/SheetView.svelte';
   import { SKILLS } from './characters/skills';
   import { exportBackup, saveSections } from './characters/store.svelte';
@@ -24,12 +43,40 @@
   const initial = () => character;
   let draft = $state<Character>(structuredClone($state.snapshot(initial())));
   let status = $state<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  let layoutId = $state('classic');
 
   async function save() {
     status = 'saving';
     const snap = $state.snapshot(draft);
-    const saved = await saveSections(snap.id, { details: snap.details, choices: snap.choices, equipment: snap.equipment });
+    const saved = await saveSections(snap.id, {
+      details: snap.details,
+      choices: snap.choices,
+      equipment: snap.equipment,
+      state: snap.state,
+      overrides: snap.overrides
+    });
     status = saved ? 'saved' : 'error';
+  }
+
+  function currentPlayState(): PlayState {
+    const base = defaultCharacterState();
+    const s = draft.state;
+    return s ? { ...base, ...s, hp: { ...base.hp, ...s.hp }, deathSaves: { ...base.deathSaves, ...s.deathSaves }, currency: { ...base.currency, ...s.currency } } : base;
+  }
+
+  function updatePlayState(fn: (s: PlayState) => PlayState) {
+    draft.state = fn(currentPlayState());
+    void save();
+  }
+
+  function handleOverride(key: string, value: number | string, note?: string) {
+    draft.overrides = setStatOverride(draft.overrides ?? {}, key, value, note);
+    void save();
+  }
+
+  function handleClearOverride(key: string) {
+    draft.overrides = clearStatOverride(draft.overrides ?? {}, key);
+    void save();
   }
 
   async function guide() {
@@ -81,7 +128,29 @@
 
 <p class="status" role="status">{statusText}</p>
 
-<SheetView view={derivedView} />
+<SheetView
+  view={derivedView}
+  playState={currentPlayState()}
+  equipment={draft.equipment}
+  notes={draft.details.notes ?? ''}
+  {layoutId}
+  onSelectLayout={(id) => (layoutId = id)}
+  onHpDelta={(d) => updatePlayState((s) => adjustHp(s, d, derivedView.hp.max.value))}
+  onTempHp={(t) => updatePlayState((s) => setTempHp(s, t))}
+  onSlotUsed={(lv, u, m) => updatePlayState((s) => setSlotUsed(s, lv, u, m))}
+  onPactSlotsUsed={(u, m) => updatePlayState((s) => setPactSlotsUsed(s, u, m))}
+  onResourceUsed={(id, u, m) => updatePlayState((s) => setResourceUsed(s, id, u, m))}
+  onToggle={(k, on) => updatePlayState((s) => setToggle(s, k, on))}
+  onToggleCondition={(c) => updatePlayState((s) => toggleCondition(s, c))}
+  onDeathSave={(kind, cnt) => updatePlayState((s) => setDeathSave(s, kind, cnt))}
+  onExhaustion={(lv) => updatePlayState((s) => setExhaustion(s, lv))}
+  onToggleInspiration={() => updatePlayState((s) => toggleInspiration(s))}
+  onCurrencyChange={(coin: CurrencyKey, val: number) => updatePlayState((s) => setCurrency(s, coin, val))}
+  onShortRest={() => updatePlayState((s) => applyShortRest(s, derivedView))}
+  onLongRest={() => updatePlayState((s) => applyLongRest(s, derivedView))}
+  onOverride={handleOverride}
+  onClearOverride={handleClearOverride}
+/>
 
 <Card title="Identity">
   <div class="stack">
