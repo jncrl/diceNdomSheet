@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "id": "classic",
+  "name": "Classic three-column",
+  "tiers": {
+    "wide": {
+      "min": 960,
+      "areas": [
+        "id id id",
+        "abil combat attacks",
+        "saves combat attacks",
+        "skills feat spells",
+        "prof equip notes"
+      ]
+    },
+    "medium": {
+      "min": 640,
+      "areas": [
+        "id id",
+        "abil combat",
+        "saves skills",
+        "attacks spells",
+        "feat equip",
+        "prof notes"
+      ]
+    },
+    "narrow": {
+      "min": 0,
+      "sticky": "combat",
+      "areas": [
+        "id",
+        "combat",
+        "abil",
+        "saves",
+        "skills",
+        "attacks",
+        "spells",
+        "feat",
+        "equip",
+        "prof",
+        "notes"
+      ]
+    }
+  }
+}

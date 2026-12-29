@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "id": "play-first",
+  "name": "Play-first compact",
+  "tiers": {
+    "wide": {
+      "min": 960,
+      "areas": [
+        "id id id",
+        "combat attacks spells",
+        "abil skills feat",
+        "saves equip prof",
+        "notes notes notes"
+      ]
+    },
+    "medium": {
+      "min": 640,
+      "areas": [
+        "id id",
+        "combat attacks",
+        "spells feat",
+        "abil skills",
+        "saves equip",
+        "prof notes"
+      ]
+    },
+    "narrow": {
+      "min": 0,
+      "sticky": "combat",
+      "areas": [
+        "id",
+        "combat",
+        "attacks",
+        "spells",
+        "feat",
+        "abil",
+        "skills",
+        "saves",
+        "equip",
+        "prof",
+        "notes"
+      ]
+    }
+  }
+}
