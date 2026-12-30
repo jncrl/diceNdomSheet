@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "arcane",
+  "name": "Arcane",
+  "author": "built-in",
+  "mode": "dark",
+  "tokens": {
+    "paper": "#121324",
+    "ink": "#e4e7f5",
+    "accent": "#8b7cf6",
+    "line": "#32355c",
+    "muted": "#9aa0c7"
+  },
+  "fonts": {
+    "display": "builtin:serif-display",
+    "body": "builtin:humanist",
+    "mono": "builtin:mono"
+  },
+  "shape": { "radius": 6, "border": 1, "density": "compact" },
+  "background": { "color": "#0d0e1c", "image": null, "opacity": 1 },
+  "panel": { "frame": "ruled", "title": "small-caps-rule" },
+  "layout": "play-first"
+}

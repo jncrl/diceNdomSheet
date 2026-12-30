@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "dark-fantasy",
+  "name": "Dark Fantasy",
+  "author": "built-in",
+  "mode": "dark",
+  "tokens": {
+    "paper": "#14110f",
+    "ink": "#e8dfcf",
+    "accent": "#b3432d",
+    "line": "#3a312b",
+    "muted": "#9a8f80"
+  },
+  "fonts": {
+    "display": "builtin:serif-display",
+    "body": "builtin:humanist",
+    "mono": "builtin:mono"
+  },
+  "shape": { "radius": 2, "border": 1, "density": "compact" },
+  "background": { "color": "#14110f", "image": null, "opacity": 1 },
+  "panel": { "frame": "ornate", "title": "small-caps-rule" },
+  "layout": "classic"
+}

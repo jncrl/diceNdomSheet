@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "minimalist",
+  "name": "Minimalist",
+  "author": "built-in",
+  "mode": "light",
+  "tokens": {
+    "paper": "#ffffff",
+    "ink": "#18181b",
+    "accent": "#2563eb",
+    "line": "#d4d4d8",
+    "muted": "#52525b"
+  },
+  "fonts": {
+    "display": "builtin:sans",
+    "body": "builtin:humanist",
+    "mono": "builtin:mono"
+  },
+  "shape": { "radius": 6, "border": 1, "density": "comfortable" },
+  "background": { "color": "#f4f4f5", "image": null, "opacity": 1 },
+  "panel": { "frame": "plain", "title": "upper" },
+  "layout": "play-first"
+}

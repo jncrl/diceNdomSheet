@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "classic-parchment",
+  "name": "Classic Parchment",
+  "author": "built-in",
+  "mode": "light",
+  "tokens": {
+    "paper": "#f6efe0",
+    "ink": "#2b2118",
+    "accent": "#8b2e24",
+    "line": "#c5b498",
+    "muted": "#6a5a49"
+  },
+  "fonts": {
+    "display": "builtin:serif-display",
+    "body": "builtin:serif",
+    "mono": "builtin:mono"
+  },
+  "shape": { "radius": 4, "border": 1, "density": "comfortable" },
+  "background": { "color": "#efe5cf", "image": null, "opacity": 1 },
+  "panel": { "frame": "ornate", "title": "small-caps-rule" },
+  "layout": "classic"
+}
