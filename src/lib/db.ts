@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import type { Character } from './characters/model';
 import type { Entity } from './pipeline';
+import type { Theme } from './themes/schema';
 
 export interface MetaRow {
   key: string;
@@ -11,6 +12,7 @@ class AppDB extends Dexie {
   meta!: Table<MetaRow, string>;
   entities!: Table<Entity, string>;
   characters!: Table<Character, string>;
+  themes!: Table<Theme, string>;
   constructor() {
     super('tome-sheet');
     this.version(1).stores({
@@ -23,6 +25,13 @@ class AppDB extends Dexie {
       meta: 'key',
       entities: 'id, type, source, edition, name, level',
       characters: 'id, updatedAt'
+    });
+    // v3 (Slice 4) adds custom user themes. Existing tables stay unchanged.
+    this.version(3).stores({
+      meta: 'key',
+      entities: 'id, type, source, edition, name, level',
+      characters: 'id, updatedAt',
+      themes: 'id, name'
     });
   }
 }
