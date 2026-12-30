@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { SheetView } from '../../engine/types';
+  import type { Theme } from '../../themes/schema';
   import StatBreakdown from '../explain/StatBreakdown.svelte';
   import type { LayoutPreset } from '../layouts';
 
@@ -8,8 +9,11 @@
     inspiration = false,
     layoutId,
     layouts,
+    themes = [],
+    themeOverrideId = '',
     onToggleInspiration,
     onSelectLayout,
+    onSelectThemeOverride,
     onOverride,
     onClearOverride
   }: {
@@ -17,8 +21,11 @@
     inspiration?: boolean;
     layoutId: string;
     layouts: LayoutPreset[];
+    themes?: Theme[];
+    themeOverrideId?: string;
     onToggleInspiration?: () => void;
     onSelectLayout?: (id: string) => void;
+    onSelectThemeOverride?: (id: string | undefined) => void;
     onOverride?: (key: string, value: number | string, note?: string) => void;
     onClearOverride?: (key: string) => void;
   } = $props();
@@ -56,16 +63,35 @@
       {/if}
     </div>
   </div>
-  {#if onSelectLayout && layouts.length > 1}
+  {#if (onSelectLayout && layouts.length > 1) || (onSelectThemeOverride && themes.length > 0)}
     <div class="layout-bar no-print">
-      <label class="layout-picker">
-        <span>Layout</span>
-        <select value={layoutId} onchange={(e) => onSelectLayout((e.currentTarget as HTMLSelectElement).value)}>
-          {#each layouts as l}
-            <option value={l.id}>{l.name}</option>
-          {/each}
-        </select>
-      </label>
+      {#if onSelectLayout && layouts.length > 1}
+        <label class="layout-picker">
+          <span>Layout</span>
+          <select value={layoutId} onchange={(e) => onSelectLayout((e.currentTarget as HTMLSelectElement).value)}>
+            {#each layouts as l}
+              <option value={l.id}>{l.name}</option>
+            {/each}
+          </select>
+        </label>
+      {/if}
+      {#if onSelectThemeOverride && themes.length > 0}
+        <label class="layout-picker">
+          <span>Theme</span>
+          <select
+            value={themeOverrideId}
+            onchange={(e) => {
+              const v = (e.currentTarget as HTMLSelectElement).value;
+              onSelectThemeOverride(v || undefined);
+            }}
+          >
+            <option value="">Device default</option>
+            {#each themes as t}
+              <option value={t.id}>{t.name}</option>
+            {/each}
+          </select>
+        </label>
+      {/if}
     </div>
   {/if}
 </header>
@@ -78,7 +104,11 @@
     gap: 12px;
     flex-wrap: wrap;
   }
-  h2 { margin: 0 0 2px; font-size: 1.25rem; }
+  h2 {
+    margin: 0 0 2px;
+    font-size: 1.35rem;
+    font-family: var(--sheet-font-display, inherit);
+  }
   .muted { margin: 0; font-size: 0.85rem; color: var(--sheet-muted, var(--color-text-muted, #666)); }
   .identity-controls {
     display: flex;
@@ -89,7 +119,7 @@
   .insp-btn {
     min-height: 44px;
     padding: 6px 12px;
-    border: 1px solid var(--sheet-line, var(--color-border, #c8c2b4));
+    border: var(--sheet-border, 1px) solid var(--sheet-line, var(--color-border, #c8c2b4));
     border-radius: var(--sheet-radius, 4px);
     background: transparent;
     color: var(--sheet-ink, inherit);
@@ -101,7 +131,7 @@
     border-color: var(--sheet-accent, #b3432d);
     font-weight: 700;
   }
-  .layout-bar { margin-top: 8px; }
+  .layout-bar { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 10px; }
   .layout-picker {
     display: inline-flex;
     align-items: center;

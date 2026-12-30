@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app, install } from './app/app-state.svelte';
   import DataCard from './DataCard.svelte';
+  import ThemeCard from './ThemeCard.svelte';
   import Button from './ui/Button.svelte';
   import Card from './ui/Card.svelte';
 </script>
@@ -25,6 +26,7 @@
     <dd><code>{import.meta.env.BASE_URL}</code></dd>
   </dl>
 </Card>
+<ThemeCard />
 <DataCard />
 
 <style>

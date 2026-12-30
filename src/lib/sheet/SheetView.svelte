@@ -1,6 +1,9 @@
 <script lang="ts">
   import type { EquipmentItem } from '../characters/model';
   import type { SheetView } from '../engine/types';
+  import { themeEmbeddedFontFaces, themeToStyleString } from '../themes/apply';
+  import { getBuiltinTheme } from '../themes/builtin';
+  import type { Theme } from '../themes/schema';
   import type { CurrencyKey, PlayState } from './actions';
   import { areasToCss, getBuiltinLayouts, getLayoutPreset, tierColumnCount } from './layouts';
   import AbilitiesPanel from './panels/AbilitiesPanel.svelte';
@@ -21,7 +24,11 @@
     equipment = [],
     notes = '',
     layoutId = 'classic',
+    theme,
+    themes = [],
+    themeOverrideId = '',
     onSelectLayout,
+    onSelectThemeOverride,
     onHpDelta,
     onTempHp,
     onSlotUsed,
@@ -43,7 +50,11 @@
     equipment?: EquipmentItem[];
     notes?: string;
     layoutId?: string;
+    theme?: Theme;
+    themes?: Theme[];
+    themeOverrideId?: string;
     onSelectLayout?: (id: string) => void;
+    onSelectThemeOverride?: (id: string | undefined) => void;
     onHpDelta?: (delta: number) => void;
     onTempHp?: (temp: number) => void;
     onSlotUsed?: (level: number, used: number, max: number) => void;
@@ -63,9 +74,11 @@
 
   const layouts = getBuiltinLayouts();
   const preset = $derived(getLayoutPreset(layoutId));
+  const activeTheme = $derived(theme ?? getBuiltinTheme(undefined));
 
-  const gridStyle = $derived(
+  const rootStyle = $derived(
     [
+      themeToStyleString(activeTheme),
       `--areas-narrow: ${areasToCss(preset.tiers.narrow)}`,
       `--cols-narrow: ${tierColumnCount(preset.tiers.narrow)}`,
       `--areas-medium: ${areasToCss(preset.tiers.medium)}`,
@@ -74,9 +87,30 @@
       `--cols-wide: ${tierColumnCount(preset.tiers.wide)}`
     ].join('; ')
   );
+
+  // Inject validated embedded woff2 @font-face rules only when present.
+  $effect(() => {
+    const rules = themeEmbeddedFontFaces(activeTheme);
+    if (!rules.length || typeof document === 'undefined') return;
+    const styleEl = document.createElement('style');
+    styleEl.dataset.tomeThemeFonts = activeTheme.id;
+    styleEl.textContent = rules.join('\n');
+    document.head.appendChild(styleEl);
+    return () => {
+      styleEl.remove();
+    };
+  });
 </script>
 
-<div class="sheet-root" style={gridStyle} aria-label="Character sheet">
+<div
+  class="sheet-root"
+  style={rootStyle}
+  data-theme-mode={activeTheme.mode}
+  data-theme-frame={activeTheme.panel.frame}
+  data-theme-title={activeTheme.panel.title}
+  data-theme-density={activeTheme.shape.density}
+  aria-label="Character sheet"
+>
   {#if view.errors.length}
     <div class="sheet-notice" role="alert">
       <strong>Calculation notes:</strong>
@@ -102,8 +136,11 @@
         inspiration={playState?.inspiration ?? false}
         layoutId={preset.id}
         {layouts}
+        {themes}
+        {themeOverrideId}
         {onToggleInspiration}
         {onSelectLayout}
+        {onSelectThemeOverride}
         {onOverride}
         {onClearOverride}
       />
@@ -148,20 +185,28 @@
     container-type: inline-size;
     container-name: sheet;
     color: var(--sheet-ink, inherit);
+    background-color: var(--sheet-bg-color, transparent);
+    background-image: var(--sheet-bg-image, none);
+    background-size: cover;
+    background-position: center;
+    font-family: var(--sheet-font-body, inherit);
+    padding: var(--sheet-gap, 8px);
+    border-radius: var(--sheet-radius, 6px);
     margin-bottom: var(--space-4, 16px);
   }
   .sheet-notice {
-    border: 1px solid var(--sheet-accent, #b3432d);
+    border: var(--sheet-border, 1px) solid var(--sheet-accent, #b3432d);
     border-radius: var(--sheet-radius, 6px);
     padding: 10px 12px;
-    margin-bottom: 10px;
+    margin-bottom: var(--sheet-gap, 10px);
+    background: var(--sheet-paper, transparent);
     font-size: 0.85rem;
   }
   .sheet-notice ul { margin: 4px 0 0; padding-left: 18px; }
 
   .sheet-grid {
     display: grid;
-    gap: var(--space-3, 12px);
+    gap: var(--sheet-gap, 12px);
     grid-template-columns: repeat(var(--cols-narrow), minmax(0, 1fr));
     grid-template-areas: var(--areas-narrow);
     align-items: start;
@@ -180,11 +225,35 @@
   .area-notes { grid-area: notes; }
 
   .sheet-grid :global(.sheet-panel) {
-    border: 1px solid var(--sheet-line, var(--color-border, #c8c2b4));
+    border: var(--sheet-border, 1px) solid var(--sheet-line, var(--color-border, #c8c2b4));
     border-radius: var(--sheet-radius, 6px);
-    padding: 12px;
+    padding: var(--sheet-pad, 12px);
     background: var(--sheet-paper, var(--color-surface, #fff));
   }
+  .sheet-root[data-theme-frame='ornate'] .sheet-grid :global(.sheet-panel) {
+    box-shadow: inset 0 0 0 1px var(--sheet-line, #c8c2b4);
+  }
+  .sheet-root[data-theme-frame='ruled'] .sheet-grid :global(.sheet-panel) {
+    border-left-width: 3px;
+    border-left-color: var(--sheet-accent, #8b7cf6);
+  }
+  .sheet-root[data-theme-frame='sharp'] .sheet-grid :global(.sheet-panel) {
+    border-radius: 0;
+  }
+
+  .sheet-root[data-theme-title='small-caps-rule'] .sheet-grid :global(.sheet-panel h3) {
+    font-family: var(--sheet-font-display, inherit);
+    font-variant: small-caps;
+    letter-spacing: 0.06em;
+    border-bottom: 1px solid var(--sheet-accent, var(--sheet-line, #c8c2b4));
+    padding-bottom: 3px;
+    color: var(--sheet-ink, inherit);
+  }
+  .sheet-root[data-theme-title='plain'] .sheet-grid :global(.sheet-panel h3) {
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
   .sheet-grid :global(.sheet-list) {
     list-style: none;
     margin: 0;
@@ -218,11 +287,16 @@
 
   @media print {
     .sheet-root {
-      --sheet-paper: #ffffff;
-      --sheet-ink: #111111;
-      --sheet-line: #888888;
-      --sheet-muted: #444444;
-      color: #111111;
+      --sheet-paper: #ffffff !important;
+      --sheet-surface: #ffffff !important;
+      --sheet-ink: #111111 !important;
+      --sheet-line: #888888 !important;
+      --sheet-muted: #444444 !important;
+      --sheet-bg-color: #ffffff !important;
+      --sheet-bg-image: none !important;
+      background: #ffffff !important;
+      color: #111111 !important;
+      padding: 0;
     }
     .sheet-grid {
       grid-template-columns: repeat(var(--cols-wide), minmax(0, 1fr));
