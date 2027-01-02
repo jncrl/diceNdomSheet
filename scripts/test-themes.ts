@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import assert from 'node:assert/strict';
 import Dexie from 'dexie';
+import { activeCharacterId } from '../src/lib/app/navigation';
 import { getBuiltinTheme, getBuiltinThemes } from '../src/lib/themes/builtin';
 import { contrastRatio, pickOnAccent, themeEmbeddedFontFaces, themeToCssVars, themeToStyleString } from '../src/lib/themes/apply';
 import {
@@ -211,6 +212,33 @@ await test('theme store supports import, builtin-id protection, device default, 
   await deleteCustomTheme('my-homebrew-theme');
   assert.equal(await getDeviceThemeId(), 'classic-parchment');
   assert.ok(!(await listAllThemes()).some((t) => t.id === 'my-homebrew-theme'));
+});
+
+await test('route-based override lifecycle applies character theme while open and reverts elsewhere', async () => {
+  await setDeviceThemeId('minimalist');
+  await setCharacterThemeOverride('hero-42', 'arcane');
+
+  assert.equal(activeCharacterId('browse', 'spell|fireball|xphb'), undefined);
+  assert.equal(activeCharacterId('settings', ''), undefined);
+  assert.equal(activeCharacterId('characters', ''), undefined);
+  assert.equal(activeCharacterId('characters', 'hero-42'), 'hero-42');
+  assert.equal(activeCharacterId('characters', 'hero-42/species'), 'hero-42');
+  assert.equal(activeCharacterId('characters', 'hero-42/guide/class'), 'hero-42');
+
+  const onBrowse = await resolveEffectiveTheme(activeCharacterId('browse', 'spell|fireball|xphb'));
+  assert.equal(onBrowse.theme.id, 'minimalist');
+
+  const onHero = await resolveEffectiveTheme(activeCharacterId('characters', 'hero-42'));
+  assert.equal(onHero.theme.id, 'arcane');
+
+  const onHeroSub = await resolveEffectiveTheme(activeCharacterId('characters', 'hero-42/species'));
+  assert.equal(onHeroSub.theme.id, 'arcane');
+
+  const backToRoster = await resolveEffectiveTheme(activeCharacterId('characters', ''));
+  assert.equal(backToRoster.theme.id, 'minimalist');
+
+  await setCharacterThemeOverride('hero-42', undefined);
+  await setDeviceThemeId('classic-parchment');
 });
 
 console.log(results.join('\n'));

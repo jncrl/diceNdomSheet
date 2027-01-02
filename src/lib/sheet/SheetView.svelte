@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { EquipmentItem } from '../characters/model';
   import type { SheetView } from '../engine/types';
-  import { themeEmbeddedFontFaces, themeToStyleString } from '../themes/apply';
+  import { themeToStyleString } from '../themes/apply';
   import { getBuiltinTheme } from '../themes/builtin';
   import type { Theme } from '../themes/schema';
   import type { CurrencyKey, PlayState } from './actions';
@@ -87,19 +87,6 @@
       `--cols-wide: ${tierColumnCount(preset.tiers.wide)}`
     ].join('; ')
   );
-
-  // Inject validated embedded woff2 @font-face rules only when present.
-  $effect(() => {
-    const rules = themeEmbeddedFontFaces(activeTheme);
-    if (!rules.length || typeof document === 'undefined') return;
-    const styleEl = document.createElement('style');
-    styleEl.dataset.tomeThemeFonts = activeTheme.id;
-    styleEl.textContent = rules.join('\n');
-    document.head.appendChild(styleEl);
-    return () => {
-      styleEl.remove();
-    };
-  });
 </script>
 
 <div

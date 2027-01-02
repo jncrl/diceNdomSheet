@@ -1,10 +1,11 @@
 <script lang="ts">
   import { app, applyUpdate, startApp } from './lib/app/app-state.svelte';
-  import { navigate, parseHash, tabs, type Tab } from './lib/app/navigation';
+  import { activeCharacterId, navigate, parseHash, tabs, type Tab } from './lib/app/navigation';
   import Browse from './lib/Browse.svelte';
   import Characters from './lib/Characters.svelte';
   import { data, loadData, runSync, updateAvailable } from './lib/data.svelte';
   import Settings from './lib/Settings.svelte';
+  import { syncAppTheme } from './lib/themes/runtime.svelte';
   import AppShell from './lib/ui/AppShell.svelte';
   import Banner from './lib/ui/Banner.svelte';
   import Button from './lib/ui/Button.svelte';
@@ -28,6 +29,11 @@
       window.removeEventListener('hashchange', onHash);
       stopApp();
     };
+  });
+
+  // Whole-app theme lifecycle: character override applies while open, reverts to device default elsewhere.
+  $effect(() => {
+    void syncAppTheme(activeCharacterId(tab, route));
   });
 </script>
 

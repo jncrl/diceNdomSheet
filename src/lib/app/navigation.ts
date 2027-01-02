@@ -20,3 +20,10 @@ export function parseHash(hash: string = location.hash): { tab: Tab; route: stri
 export const navigate = (tab: Tab, route = '') => {
   location.hash = route ? `${tab}/${route}` : tab;
 };
+
+/** Returns the currently open character id when viewing a character sheet/picker, otherwise undefined. */
+export function activeCharacterId(tab: Tab, route: string): string | undefined {
+  if (tab !== 'characters' || !route) return undefined;
+  const id = route.split('/')[0]?.trim();
+  return id || undefined;
+}

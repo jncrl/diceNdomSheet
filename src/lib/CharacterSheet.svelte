@@ -27,14 +27,8 @@
     type PlayState
   } from './sheet/actions';
   import SheetView from './sheet/SheetView.svelte';
-  import { getBuiltinTheme, getBuiltinThemes } from './themes/builtin';
-  import type { Theme } from './themes/schema';
-  import {
-    getCharacterLayoutId,
-    resolveEffectiveTheme,
-    setCharacterLayoutId,
-    setCharacterThemeOverride
-  } from './themes/store';
+  import { changeCharacterThemeOverride, themeState } from './themes/runtime.svelte';
+  import { getCharacterLayoutId, setCharacterLayoutId } from './themes/store';
   import { SKILLS } from './characters/skills';
   import { exportBackup, saveSections } from './characters/store.svelte';
   import Button from './ui/Button.svelte';
@@ -52,20 +46,19 @@
   let draft = $state<Character>(structuredClone($state.snapshot(initial())));
   let status = $state<'idle' | 'saving' | 'saved' | 'error'>('idle');
   let layoutId = $state('classic');
-  let themes = $state<Theme[]>(getBuiltinThemes());
-  let activeTheme = $state<Theme>(getBuiltinTheme(undefined));
-  let themeOverrideId = $state('');
+
+  const themes = $derived(themeState.all);
+  const activeTheme = $derived(themeState.theme);
+  const themeOverrideId = $derived(
+    themeState.activeCharId === draft.id ? (themeState.overrideId ?? '') : ''
+  );
 
   $effect(() => {
     const id = draft.id;
     let active = true;
-    Promise.all([resolveEffectiveTheme(id), getCharacterLayoutId(id)])
-      .then(([res, savedLayout]) => {
-        if (!active) return;
-        themes = res.all;
-        activeTheme = res.theme;
-        themeOverrideId = res.overrideId ?? '';
-        layoutId = savedLayout ?? res.theme.layout ?? 'classic';
+    getCharacterLayoutId(id)
+      .then((savedLayout) => {
+        if (active) layoutId = savedLayout ?? themeState.theme.layout ?? 'classic';
       })
       .catch(() => {});
     return () => {
@@ -74,11 +67,7 @@
   });
 
   async function handleSelectThemeOverride(id: string | undefined) {
-    themeOverrideId = id ?? '';
-    await setCharacterThemeOverride(draft.id, id);
-    const res = await resolveEffectiveTheme(draft.id);
-    themes = res.all;
-    activeTheme = res.theme;
+    await changeCharacterThemeOverride(draft.id, id);
   }
 
   async function handleSelectLayout(id: string) {
