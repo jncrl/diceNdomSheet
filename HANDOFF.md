@@ -2,41 +2,47 @@
 
 > Note: `HANDOFF.md` was not present in the repository when Slice 1 began, so this file was created from the pivot instructions and `docs/ENGINE-DESIGN.md`. The old M4 to M7 plan is superseded by `docs/ENGINE-DESIGN.md`.
 
-## 2. Current State (Slice 4 Complete)
+## 2. Current State (Slice 4 Complete — Whole-App Theme Fix Applied)
 
 - **Branch:** `antigravity/dev` (never merge directly to `main`; `deploy.yml` untouched).
 - **Tag:** `m3-final` marks the post-patch M3 baseline with CI enabled on `antigravity/dev`.
-- **Checks:** `npm run check` (0 errors, 0 warnings), `npm test` (122 tests passing across 12 suites), and `npm run build` all pass.
+- **Checks:** `npm run check` (0 errors, 0 warnings), `npm test` (124 tests passing across 12 suites), and `npm run build` all pass.
 - **In-scope features preserved:** Browse, Characters, Compare (stays in scope permanently), and backup/restore.
+- **Slice 5 status:** Not started.
 
-### What is Done (Stage 0 + Slices 1–4)
+### What is Done (Stage 0 + Slices 1–4 + Whole-App Theme Fix)
 
 1. **Stage 0:** Applied & deleted `tome-sheet-m3-fixes.patch`, added `antigravity/dev` to `.github/workflows/validate.yml`, tagged `m3-final`.
 2. **Slice 1 — Engine Proof:** Expression parser (`engine/expr.ts`), types/rulesets/derive pipeline (`engine/types.ts`, `rules5e.ts`, `derive.ts`), golden fixtures (`scripts/fixtures/golden-slice1.json`), 5etools importers (`content/importers/`), pack validator/registry & minimal Slice 1 packs (`content/validate.ts`, `content/packs/registry.ts`, `src/content/effects/`), schema v3 & v2→v3 migration (`characters/model.ts`), book loader (`book/content.ts`), and initial read-only `SheetView`.
 3. **Slice 2 — Progression & Spellcasting Depth:** `engine/spellcasting.ts` (single/multiclass/pact slots, 2014 vs 2024 rounding, slot usage, cantrip/prepared/known counts, invariant tests), `engine/progression.ts` (HP gain, Hit Dice pools, non-blocking multiclass warnings, pending choices, pure `shortRest`/`longRest` reducers), extended class importer (`multiclassing.requirements`, `featProgression`, `subclassLevel`, `spellsKnownProgression`, `pactProgression`).
 4. **Slice 3 — Modular Sheet Panels, Layout Presets, Overrides & Play State:** Data-driven layout presets (`sheet/layouts/`), container-query CSS grid with sticky Combat panel on narrow screens and `@media print` styles, pure play-state/override reducers (`sheet/actions.ts`), `StatBreakdown.svelte`, 11 modular panels under `sheet/panels/`, and optional `state`/`overrides` persistence on `Character`.
-5. **Slice 4 — Themes (data-only `--sheet-*` tokens):**
-   - Added strict schema & safety validator (`themes/schema.ts`: strict hex colours, `builtin:*` font stacks or ≤ 2 embedded woff2 fonts ≤ 300 KB each, PNG/JPEG/WebP data URL backgrounds ≤ 1 MB with SVG & external URLs disallowed, JSON import/export helpers).
-   - Added pure CSS variable mapper (`themes/apply.ts`: `--sheet-*` only; app chrome keeps its own tokens; `@media print` always forces light `#fff`/`#111`).
-   - Added four built-in themes under `themes/builtin/`: `Classic Parchment`, `Dark Fantasy`, `Minimalist`, and `Arcane`.
-   - Upgraded IndexedDB (`src/lib/db.ts`) to version 3 adding `themes: 'id, name'` (keeping `meta`, `entities`, `characters` untouched; upgrade tested in `scripts/test-themes.ts`).
-   - Added `themes/store.ts` (custom theme CRUD, device default theme, per-character theme & layout overrides in `meta`), `ThemeCard.svelte` in `Settings.svelte`, per-character Theme selector in `IdentityPanel.svelte`, and `--sheet-*` frame/title/density styling in `SheetView.svelte`. (Feature detail links intentionally deferred.)
+5. **Slice 4 — Whole-App Themes (owner scope fix applied):**
+   - Strict schema & safety validator (`themes/schema.ts`: strict hex colours, `builtin:*` font stacks or ≤ 2 embedded woff2 fonts ≤ 300 KB each, PNG/JPEG/WebP data URL backgrounds ≤ 1 MB with SVG & external URLs disallowed, JSON import/export helpers).
+   - Four built-in themes under `themes/builtin/`: `Classic Parchment`, `Dark Fantasy`, `Minimalist`, and `Arcane`. Adjusted `Dark Fantasy` (`paper: #1c1714`, `accent: #df654c`, `line: #574a40`, `muted: #a89d8e`) so all four built-ins pass WCAG AA contrast (≥ 4.5:1) across text, muted, accent, and computed `on-accent` foregrounds (enforced by automated test in `scripts/test-themes.ts`).
+   - `themes/apply.ts` emits **both** app-wide semantic tokens (`--color-*`, `--font-*`, `--app-bg-image`, `color-scheme`, `<meta name="theme-color">`, embedded `@font-face` rules on `document.head`) and backward-compatible `--sheet-*` variables.
+   - **Override lifecycle** (`themes/runtime.svelte.ts` + `activeCharacterId()` in `app/navigation.ts` + `$effect` in `App.svelte`):
+     - Device default theme applies app-wide (navigation, Browse, Characters, Compare, Settings, dialogs/menus, and sheet).
+     - Opening `#characters/<id>` (or sub-routes like `#characters/<id>/species`) applies that character's theme override to the **entire app** while open.
+     - Leaving to `#characters`, `#browse`, `#settings`, or another character immediately reverts to the device default (or the new character's override), with a monotonic request counter preventing stale async overrides.
+   - Upgraded IndexedDB (`src/lib/db.ts`) to version 3 adding `themes: 'id, name'` (keeping `meta`, `entities`, `characters` untouched).
+   - Renamed Settings card heading from `Sheet themes` to **`Themes`** (`ThemeCard.svelte`), updated copy to whole-app scope, wired live updates to `runtime.svelte.ts`, and added global `@media print` light paper/dark ink override in `src/app.css`. (Feature detail links intentionally deferred.)
 
 ## 7. Next Slices & Phone Check
 
 ### Next Slices (from `docs/ENGINE-DESIGN.md` section 13)
 
-1. **Next:** Broader importers and effect packs for remaining classes, subclasses, species, backgrounds, and feats.
+1. **Next (not started):** Slice 5 — Broader importers and effect packs for remaining classes, subclasses, species, backgrounds, and feats.
 2. Pending-choice creation and level-up wizard (plus full schema v3 storage cutover).
 3. Backup v3, then dice roller, combat tracker, community packs, and portraits.
 
-### Owner Phone Check (Slice 4)
+### Owner Phone Check (Whole-App Themes)
 
-1. Open **Settings → Sheet themes**: change the **Default theme on this device** between Classic Parchment, Dark Fantasy, Minimalist, and Arcane, then open a character to verify only the sheet restyles while app chrome keeps its own colours.
-2. Inside a character's Identity header, switch the **Theme** dropdown to a specific override (e.g. `Arcane`) and switch **Layout**, reload the page, and confirm both persist; switch Theme back to `Device default` to confirm fallback.
-3. In **Settings → Sheet themes**, tap **Export selected** to verify `.tome-theme.json` downloads, and try importing a malformed or SVG-containing JSON file to confirm clear validation errors are shown without crashing.
-4. Check Dark Fantasy and Arcane readability on the phone (stat text, overridden badges, breakdown `<details>`, buttons ≥ 44 px) and verify print preview still uses light paper/dark ink.
-5. Confirm Browse, Characters, Compare, and backup export/import still work cleanly.
+1. Open **Settings → Themes**: switch **Default theme on this device** across Classic Parchment, Dark Fantasy, Minimalist, and Arcane. Verify header, bottom nav bar, Browse, Compare, Characters list, Settings cards, inputs, selects, buttons, and status bar tint (`theme-color`) all update immediately.
+2. Open a character and set its **Theme** override (e.g. `Arcane`) in the Identity header: verify the **whole app** switches to `Arcane` (including header/nav/sub-pickers). Navigate back to **Characters** or **Browse** and verify the whole app reverts to the device default theme. Reload while inside the overridden character to verify persistence.
+3. Verify readability/contrast on OLED phone screens in **Dark Fantasy** and **Arcane** (muted text, accents, active buttons, form inputs, `Overridden` badges, native `<select>` menus).
+4. In **Settings → Themes**, export a theme as `.tome-theme.json`, and try importing a malformed or SVG-containing file to verify clear validation errors without crashing.
+5. Check print preview to confirm both chrome and sheet force light paper (`#fff`) and dark ink (`#111`) with no background image.
+6. Confirm Browse, Characters, Compare, and backup export/import still work cleanly.
 
 ## 8. Open Questions
 
@@ -50,4 +56,4 @@
 4. **Effect pack `isKnownExprRef` prefixes:** Validator accepts `prof`, `level`, `ability.<ab>`, `mod.<ab>`, `class.<name>.level`, `scale.<name>` / `scale.<class>.<name>`, and `res.<id>.max`. Unknown stats or expressions fail validation cleanly.
 5. **Unproficient/missing-equipment fallback in Slice 1:** Default walk speed is 30 ft when no species speed grant is loaded (e.g., before book sync). Equipment items without `equipped: true` (such as migrated v2 items) do not auto-equip until the equipment editor adds an equipped toggle in the next sheet slice.
 6. **Play state & override persistence before v3 cutover:** Added optional `state` and `overrides` fields directly on v2 `Character` (and preserved them in `migrateV2ToV3()`) so HP, slots, resources, conditions, rests, currency, and manual overrides persist in IndexedDB and backups right away without breaking v2 schema validation or existing M3 tests.
-7. **Theme & layout preference storage:** Device default theme, per-character theme override, and per-character layout preference are stored in `db.meta` (`theme:device`, `theme:char:<id>`, `layout:char:<id>`) while custom themes live in the new Dexie v3 `themes` table. Keeps `themes` decoupled from `characters` and avoids altering backup v1 until backup v3.
+7. **Theme & layout preference storage:** Device default theme, per-character theme override, and per-character layout preference remain in `db.meta` (`theme:device`, `theme:char:<id>`, `layout:char:<id>`) while custom themes live in Dexie v3 `themes`. No schema migration needed for the whole-app scope fix; all existing saved themes and preferences continue to work unchanged.
