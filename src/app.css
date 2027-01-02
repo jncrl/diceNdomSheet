@@ -5,7 +5,11 @@
 html, body, #app { height: 100%; margin: 0; }
 
 body {
-  background: var(--color-background);
+  background-color: var(--color-background);
+  background-image: var(--app-bg-image, none);
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
   color: var(--color-text);
   font-family: var(--font-body);
   font-size: var(--font-size-md);
@@ -32,5 +36,22 @@ button { font: inherit; color: inherit; }
   *, *::before, *::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+@media print {
+  :root, body {
+    --color-background: #ffffff !important;
+    --color-surface: #ffffff !important;
+    --color-border: #888888 !important;
+    --color-text: #111111 !important;
+    --color-text-muted: #444444 !important;
+    --color-accent: #111111 !important;
+    --color-accent-strong: #111111 !important;
+    --color-on-accent: #ffffff !important;
+    --app-bg-image: none !important;
+    color-scheme: light !important;
+    background: #ffffff !important;
+    color: #111111 !important;
   }
 }
