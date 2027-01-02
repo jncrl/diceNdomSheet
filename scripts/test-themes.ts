@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import assert from 'node:assert/strict';
 import Dexie from 'dexie';
 import { getBuiltinTheme, getBuiltinThemes } from '../src/lib/themes/builtin';
-import { themeEmbeddedFontFaces, themeToCssVars, themeToStyleString } from '../src/lib/themes/apply';
+import { contrastRatio, pickOnAccent, themeEmbeddedFontFaces, themeToCssVars, themeToStyleString } from '../src/lib/themes/apply';
 import {
   exportThemeJson,
   MAX_BG_IMAGE_BYTES,
@@ -115,14 +115,38 @@ await test('enforces embedded font count and size limits plus background image s
   assert.ok(validateTheme(hugeImg).some((e) => /exceeds 1024 KB/i.test(e)));
 });
 
-await test('themeToCssVars emits only --sheet-* properties and export/import round-trips', () => {
+await test('all four built-in themes pass WCAG AA contrast across text, muted, accent, and on-accent', () => {
+  for (const t of getBuiltinThemes()) {
+    const { paper, ink, accent, muted } = t.tokens;
+    const bg = t.background.color;
+    const onAccent = pickOnAccent(accent);
+    assert.ok(contrastRatio(ink, paper) >= 4.5, `${t.id}: ink/paper contrast too low`);
+    assert.ok(contrastRatio(ink, bg) >= 4.5, `${t.id}: ink/bg contrast too low`);
+    assert.ok(contrastRatio(muted, paper) >= 4.5, `${t.id}: muted/paper contrast too low`);
+    assert.ok(contrastRatio(muted, bg) >= 4.5, `${t.id}: muted/bg contrast too low`);
+    assert.ok(contrastRatio(accent, paper) >= 4.5, `${t.id}: accent/paper contrast too low`);
+    assert.ok(contrastRatio(accent, bg) >= 4.5, `${t.id}: accent/bg contrast too low`);
+    assert.ok(contrastRatio(onAccent, accent) >= 4.5, `${t.id}: onAccent/accent contrast too low`);
+  }
+});
+
+await test('themeToCssVars emits both --sheet-* and app-wide --color-*/--font-* tokens and export/import round-trips', () => {
   const dark = getBuiltinTheme('dark-fantasy');
   const vars = themeToCssVars(dark);
-  assert.ok(Object.keys(vars).every((k) => k.startsWith('--sheet-')));
-  assert.equal(vars['--sheet-paper'], '#14110f');
+  assert.ok(
+    Object.keys(vars).every((k) => k.startsWith('--sheet-') || k.startsWith('--color-') || k.startsWith('--font-') || k.startsWith('--app-')),
+    'unexpected CSS variable namespace emitted'
+  );
+  assert.equal(vars['--sheet-paper'], '#1c1714');
   assert.equal(vars['--sheet-ink'], '#e8dfcf');
-  assert.equal(vars['--sheet-accent'], '#b3432d');
-  assert.match(themeToStyleString(dark), /--sheet-paper: #14110f/);
+  assert.equal(vars['--sheet-accent'], '#df654c');
+  assert.equal(vars['--color-background'], '#14110f');
+  assert.equal(vars['--color-surface'], '#1c1714');
+  assert.equal(vars['--color-text'], '#e8dfcf');
+  assert.equal(vars['--color-accent'], '#df654c');
+  assert.equal(vars['--color-on-accent'], '#0b1417');
+  assert.match(themeToStyleString(dark), /--sheet-paper: #1c1714/);
+  assert.match(themeToStyleString(dark), /--color-background: #14110f/);
 
   const json = exportThemeJson(dark);
   const parsed = parseThemeJson(json);
